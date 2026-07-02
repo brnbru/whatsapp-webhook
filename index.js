@@ -7,6 +7,10 @@ const { Pool } = require('pg');
 const app = express();
 app.use(express.json());
 
+// Necessário para o Render: sem isso, req.ip mostraria sempre o IP interno
+// do proxy do Render, e não o IP real de quem está acessando.
+app.set('trust proxy', 1);
+
 // ==========================================
 // CONFIGURAÇÕES
 // ==========================================
@@ -179,16 +183,63 @@ async function enviarMensagem(para, texto) {
 }
 
 // ==========================================
-// Proteção simples por senha para as rotas da inbox
-// (a senha vem no cabeçalho x-admin-password)
+// Proteção por senha para as rotas da inbox, com bloqueio contra
+// tentativas repetidas (a senha vem no cabeçalho x-admin-password)
 // ==========================================
+const MAX_TENTATIVAS = 5;           // quantas senhas erradas seguidas permite
+const JANELA_MINUTOS = 10;          // ...dentro desse período
+const BLOQUEIO_MINUTOS = 15;        // tempo que fica bloqueado depois de estourar o limite
+
+const tentativasPorIp = new Map(); // ip -> { erros: number, primeiraTentativa: number, bloqueadoAte: number|null }
+
 function checarSenha(req, res, next) {
+  const ip = req.ip;
+  const agora = Date.now();
+  const estado = tentativasPorIp.get(ip) || { erros: 0, primeiraTentativa: agora, bloqueadoAte: null };
+
+  // Se está bloqueado, recusa sem nem olhar a senha
+  if (estado.bloqueadoAte && agora < estado.bloqueadoAte) {
+    const minutosRestantes = Math.ceil((estado.bloqueadoAte - agora) / 60000);
+    return res.status(429).json({ erro: `Muitas tentativas erradas. Tente novamente em ${minutosRestantes} min.` });
+  }
+
   const senha = req.headers['x-admin-password'];
+
   if (senha !== ADMIN_PASSWORD) {
+    // Reinicia a janela de contagem se já passou o tempo
+    if (agora - estado.primeiraTentativa > JANELA_MINUTOS * 60 * 1000) {
+      estado.erros = 0;
+      estado.primeiraTentativa = agora;
+    }
+    estado.erros += 1;
+
+    if (estado.erros >= MAX_TENTATIVAS) {
+      estado.bloqueadoAte = agora + BLOQUEIO_MINUTOS * 60 * 1000;
+      tentativasPorIp.set(ip, estado);
+      console.warn(`IP ${ip} bloqueado por tentativas repetidas na inbox.`);
+      return res.status(429).json({ erro: `Muitas tentativas erradas. Tente novamente em ${BLOQUEIO_MINUTOS} min.` });
+    }
+
+    tentativasPorIp.set(ip, estado);
     return res.status(401).json({ erro: 'Senha incorreta' });
   }
+
+  // Senha certa: limpa o histórico de tentativas desse IP
+  tentativasPorIp.delete(ip);
   next();
 }
+
+// Limpeza periódica pra não deixar o Map crescendo pra sempre
+setInterval(() => {
+  const agora = Date.now();
+  for (const [ip, estado] of tentativasPorIp.entries()) {
+    const semBloqueioAtivo = !estado.bloqueadoAte || agora > estado.bloqueadoAte;
+    const janelaExpirada = agora - estado.primeiraTentativa > JANELA_MINUTOS * 60 * 1000;
+    if (semBloqueioAtivo && janelaExpirada) {
+      tentativasPorIp.delete(ip);
+    }
+  }
+}, 10 * 60 * 1000);
 
 // Lista todas as conversas (resumo)
 app.get('/api/conversas', checarSenha, async (req, res) => {
@@ -265,6 +316,24 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   }
 });
 
+// Finaliza o atendimento de um número: reseta o "último contato" pra que,
+// se o cliente escrever de novo, o sistema trate como conversa nova e
+// mande a saudação automática outra vez. O histórico de mensagens é mantido.
+app.post('/api/conversas/:numero/finalizar', checarSenha, async (req, res) => {
+  const numero = req.params.numero;
+
+  try {
+    const r = await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
+    if (r.rowCount === 0) {
+      return res.status(404).json({ erro: 'Conversa não encontrada' });
+    }
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao finalizar conversa:', erro);
+    res.status(500).json({ erro: 'Falha ao finalizar conversa' });
+  }
+});
+
 // ==========================================
 // Página da Inbox (HTML simples, sem framework)
 // ==========================================
@@ -294,7 +363,9 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .conversa-item .nome { font-weight: 600; font-size: 14px; }
   .conversa-item .preview { font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .chat { flex: 1; display: flex; flex-direction: column; background: #efeae2; }
-  .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; }
+  .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .chat-header .btn-finalizar { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .chat-header .btn-finalizar:hover { background: #ffffff3a; }
   .mensagens { flex: 1; overflow-y: auto; padding: 16px; }
   .msg { max-width: 65%; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
   .msg.cliente { background: white; margin-right: auto; }
@@ -325,7 +396,10 @@ const PAGINA_INBOX = `<!DOCTYPE html>
     <div class="chat">
       <div id="chatVazio" class="vazio">Selecione uma conversa à esquerda</div>
       <div id="chatAberto" style="display:none; flex:1; display:flex; flex-direction:column;">
-        <div class="chat-header" id="chatNome"></div>
+        <div class="chat-header">
+          <span id="chatNome"></span>
+          <button class="btn-finalizar" onclick="finalizarAtendimento()">Finalizar atendimento</button>
+        </div>
         <div class="mensagens" id="mensagensArea"></div>
         <div class="enviar-area">
           <input type="text" id="textoResposta" placeholder="Digite uma mensagem" onkeydown="if(event.key==='Enter') enviarResposta()">
@@ -343,15 +417,18 @@ let numeroAtivo = null;
 function entrar() {
   senha = document.getElementById('senhaInput').value;
   fetch('/api/conversas', { headers: { 'x-admin-password': senha } })
-    .then(r => {
-      if (!r.ok) throw new Error('Senha incorreta');
+    .then(async r => {
+      if (!r.ok) {
+        const dados = await r.json().catch(() => ({}));
+        throw new Error(dados.erro || 'Senha incorreta');
+      }
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       carregarConversas();
       setInterval(carregarConversas, 5000); // atualiza a lista a cada 5s
     })
-    .catch(() => {
-      document.getElementById('erroLogin').textContent = 'Senha incorreta, tente de novo.';
+    .catch(erro => {
+      document.getElementById('erroLogin').textContent = erro.message;
     });
 }
 
@@ -415,6 +492,27 @@ function enviarResposta() {
       atualizarMensagensSeAberta();
     })
     .catch(() => alert('Erro ao enviar mensagem'));
+}
+
+function finalizarAtendimento() {
+  if (!numeroAtivo) return;
+  if (!confirm('Finalizar este atendimento? Da próxima vez que esse cliente escrever, ele vai receber a mensagem de boas-vindas de novo, como se fosse uma conversa nova.')) {
+    return;
+  }
+
+  fetch('/api/conversas/' + numeroAtivo + '/finalizar', {
+    method: 'POST',
+    headers: { 'x-admin-password': senha },
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao finalizar atendimento');
+      }
+    })
+    .catch(() => alert('Erro ao finalizar atendimento'));
 }
 
 function escapeHtml(texto) {
