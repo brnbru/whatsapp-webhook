@@ -1,7 +1,9 @@
 // Webhook do WhatsApp - Resposta automática de boas-vindas + Inbox simples
 // DesejoChic
+// Agora com as conversas salvas em um banco Postgres (não some quando o servidor reinicia)
 
 const express = require('express');
+const { Pool } = require('pg');
 const app = express();
 app.use(express.json());
 
@@ -12,6 +14,7 @@ const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'meu_token_secreto_123';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN; // Token de acesso da API (Meta)
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsApp Manager
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
+const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
 
 // Mensagem de boas-vindas
 const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
@@ -31,20 +34,65 @@ https://www.desejochic.com.br/suporte-ao-cliente/`;
 const HORAS_PARA_RESETAR = 24;
 
 // ==========================================
-// "Banco de dados" simples em memória
-// ATENÇÃO: reseta se o servidor reiniciar (plano free do Render reinicia
-// de vez em quando). Serve bem para começar, mas conversas antigas podem
-// sumir. No futuro dá pra trocar por um banco de dados de verdade.
+// Banco de dados (Postgres)
 // ==========================================
-const ultimoContato = {};       // numero -> timestamp da última mensagem do cliente
-const conversas = {};            // numero -> { nome, mensagens: [{de, texto, hora}] }
+if (!DATABASE_URL) {
+  console.error('ATENÇÃO: variável DATABASE_URL não configurada. O servidor vai travar ao tentar salvar mensagens.');
+}
 
-function garantirConversa(numero, nome) {
-  if (!conversas[numero]) {
-    conversas[numero] = { nome: nome || numero, mensagens: [] };
-  }
-  if (nome) conversas[numero].nome = nome;
-  return conversas[numero];
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: { rejectUnauthorized: false }, // necessário para Neon/Render Postgres
+});
+
+// Cria as tabelas se ainda não existirem
+async function iniciarBanco() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contatos (
+      numero TEXT PRIMARY KEY,
+      nome TEXT,
+      ultimo_contato BIGINT
+    );
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS mensagens (
+      id SERIAL PRIMARY KEY,
+      numero TEXT NOT NULL,
+      de TEXT NOT NULL,
+      texto TEXT,
+      hora BIGINT NOT NULL
+    );
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero);
+  `);
+  console.log('Banco de dados pronto.');
+}
+
+// Garante que o contato existe, atualiza o nome se vier um novo
+async function garantirContato(numero, nome) {
+  await pool.query(
+    `INSERT INTO contatos (numero, nome, ultimo_contato)
+     VALUES ($1, $2, 0)
+     ON CONFLICT (numero) DO UPDATE SET nome = COALESCE($2, contatos.nome)`,
+    [numero, nome || numero]
+  );
+}
+
+async function salvarMensagem(numero, de, texto) {
+  await pool.query(
+    `INSERT INTO mensagens (numero, de, texto, hora) VALUES ($1, $2, $3, $4)`,
+    [numero, de, texto, Date.now()]
+  );
+}
+
+async function pegarUltimoContato(numero) {
+  const r = await pool.query(`SELECT ultimo_contato FROM contatos WHERE numero = $1`, [numero]);
+  return r.rows[0] ? Number(r.rows[0].ultimo_contato) : null;
+}
+
+async function atualizarUltimoContato(numero, timestamp) {
+  await pool.query(`UPDATE contatos SET ultimo_contato = $1 WHERE numero = $2`, [timestamp, numero]);
 }
 
 // ==========================================
@@ -81,27 +129,19 @@ app.post('/webhook', async (req, res) => {
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
     const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
 
-    // Guarda a mensagem na conversa, para aparecer na inbox
-    const conversa = garantirConversa(numeroCliente, nomeCliente);
-    conversa.mensagens.push({
-      de: 'cliente',
-      texto: textoRecebido,
-      hora: Date.now(),
-    });
+    // Guarda o contato e a mensagem no banco
+    await garantirContato(numeroCliente, nomeCliente);
+    await salvarMensagem(numeroCliente, 'cliente', textoRecebido);
 
-    // Lógica da saudação automática (igual antes)
+    // Lógica da saudação automática (igual antes, mas consultando o banco)
     const agora = Date.now();
-    const ultima = ultimoContato[numeroCliente];
+    const ultima = await pegarUltimoContato(numeroCliente);
     const horasDesdeUltimoContato = ultima ? (agora - ultima) / (1000 * 60 * 60) : Infinity;
-    ultimoContato[numeroCliente] = agora;
+    await atualizarUltimoContato(numeroCliente, agora);
 
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
       await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS);
-      conversa.mensagens.push({
-        de: 'empresa',
-        texto: MENSAGEM_BOAS_VINDAS,
-        hora: Date.now(),
-      });
+      await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
@@ -151,26 +191,60 @@ function checarSenha(req, res, next) {
 }
 
 // Lista todas as conversas (resumo)
-app.get('/api/conversas', checarSenha, (req, res) => {
-  const lista = Object.entries(conversas).map(([numero, dados]) => {
-    const ultimaMsg = dados.mensagens[dados.mensagens.length - 1];
-    return {
-      numero,
-      nome: dados.nome,
-      ultimaMensagem: ultimaMsg ? ultimaMsg.texto : '',
-      ultimaHora: ultimaMsg ? ultimaMsg.hora : 0,
-      totalMensagens: dados.mensagens.length,
-    };
-  }).sort((a, b) => b.ultimaHora - a.ultimaHora);
+app.get('/api/conversas', checarSenha, async (req, res) => {
+  try {
+    const r = await pool.query(`
+      SELECT c.numero, c.nome,
+             m.texto AS ultima_mensagem,
+             m.hora AS ultima_hora,
+             (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero) AS total_mensagens
+      FROM contatos c
+      LEFT JOIN LATERAL (
+        SELECT texto, hora FROM mensagens
+        WHERE numero = c.numero
+        ORDER BY hora DESC
+        LIMIT 1
+      ) m ON true
+      ORDER BY m.hora DESC NULLS LAST
+    `);
 
-  res.json(lista);
+    const lista = r.rows.map(row => ({
+      numero: row.numero,
+      nome: row.nome,
+      ultimaMensagem: row.ultima_mensagem || '',
+      ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
+      totalMensagens: Number(row.total_mensagens),
+    }));
+
+    res.json(lista);
+  } catch (erro) {
+    console.error('Erro ao listar conversas:', erro);
+    res.status(500).json({ erro: 'Erro ao consultar o banco' });
+  }
 });
 
 // Mostra o histórico de uma conversa específica
-app.get('/api/conversas/:numero', checarSenha, (req, res) => {
-  const conversa = conversas[req.params.numero];
-  if (!conversa) return res.status(404).json({ erro: 'Conversa não encontrada' });
-  res.json(conversa);
+app.get('/api/conversas/:numero', checarSenha, async (req, res) => {
+  try {
+    const numero = req.params.numero;
+    const contato = await pool.query(`SELECT nome FROM contatos WHERE numero = $1`, [numero]);
+    if (contato.rows.length === 0) {
+      return res.status(404).json({ erro: 'Conversa não encontrada' });
+    }
+
+    const msgs = await pool.query(
+      `SELECT de, texto, hora FROM mensagens WHERE numero = $1 ORDER BY hora ASC`,
+      [numero]
+    );
+
+    res.json({
+      nome: contato.rows[0].nome,
+      mensagens: msgs.rows.map(m => ({ de: m.de, texto: m.texto, hora: Number(m.hora) })),
+    });
+  } catch (erro) {
+    console.error('Erro ao buscar conversa:', erro);
+    res.status(500).json({ erro: 'Erro ao consultar o banco' });
+  }
 });
 
 // Envia uma resposta manual para um número
@@ -182,10 +256,11 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
 
   try {
     await enviarMensagem(numero, texto);
-    const conversa = garantirConversa(numero);
-    conversa.mensagens.push({ de: 'empresa', texto, hora: Date.now() });
+    await garantirContato(numero);
+    await salvarMensagem(numero, 'empresa', texto);
     res.json({ sucesso: true });
   } catch (erro) {
+    console.error('Erro ao enviar mensagem manual:', erro);
     res.status(500).json({ erro: 'Falha ao enviar mensagem' });
   }
 });
@@ -358,6 +433,14 @@ app.get('/', (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-});
+
+iniciarBanco()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Servidor rodando na porta ${PORT}`);
+    });
+  })
+  .catch(erro => {
+    console.error('Erro ao iniciar o banco de dados:', erro);
+    process.exit(1);
+  });
