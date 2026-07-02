@@ -13,18 +13,18 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN; // Token de acesso da API (Me
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsApp Manager
 
 // Mensagem de boas-vindas
-const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.
+const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
 
 Nosso WhatsApp é destinado a dúvidas sobre produtos e atendimento.
 
 Pós-venda (trocas, devoluções ou problemas com pedido): esses assuntos são atendidos apenas por e-mail, para um retorno mais completo.
-sac@lojasatisfyer.com
+sac@desejochic.com.br
 
 Atendimento: segunda à sexta, das 10h às 17h.
 Tempo médio de resposta: 1h a 4h.
 
 Se preferir, você também pode descrever sua solicitação pelo formulário de suporte:
-https://www.lojasatisfyer.com/suporte-ao-cliente/`;
+https://www.desejochic.com.br/suporte-ao-cliente/`;
 
 // Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
