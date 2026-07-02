@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-webhook",
-  "version": "1.0.0",
-  "description": "Webhook de resposta automatica de boas-vindas para WhatsApp Cloud API",
+  "version": "1.1.0",
+  "description": "Webhook de resposta automatica de boas-vindas para WhatsApp Cloud API, com conversas salvas em Postgres",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -10,6 +10,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
   }
 }
