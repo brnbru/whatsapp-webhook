@@ -1,61 +1,67 @@
-# Webhook WhatsApp - Mensagem de Boas-vindas Automática
+# Webhook WhatsApp - Mensagem de Boas-vindas Automática + Inbox com Postgres
 
-Este é um servidor simples que responde automaticamente quando um cliente
-manda a primeira mensagem (ou depois de 24h sem contato) no WhatsApp.
+Servidor que responde automaticamente quando um cliente manda a primeira
+mensagem (ou depois de 24h sem contato) no WhatsApp, e guarda todas as
+conversas em um banco de dados Postgres — então elas **não somem** quando o
+servidor reinicia.
 
-## Como usar
+## Passo 1 — Criar o banco de dados (grátis, no Neon)
 
-### 1. Suba este código no GitHub
-Depois de criar o repositório, envie estes 3 arquivos para ele
-(`index.js`, `package.json`, `README.md`).
+1. Acesse https://neon.tech e crie uma conta grátis (pode usar login do GitHub)
+2. Crie um novo projeto (qualquer nome, ex: `whatsapp-desejochic`)
+3. Na tela do projeto, copie a **Connection string** — algo como:
+   `postgresql://usuario:senha@ep-xxxx-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require`
+4. Guarde esse texto, você vai usar no passo 3
 
-### 2. Crie conta no Render (grátis)
-Acesse https://render.com e crie uma conta (pode usar login do GitHub).
+> Por que Neon e não o Postgres do próprio Render? O Postgres free do Render
+> expira depois de 90 dias. O do Neon é grátis permanentemente (dentro dos
+> limites do plano free, que são bem generosos para esse uso).
 
-### 3. Crie um "Web Service"
-- Clique em **New +** → **Web Service**
-- Conecte seu repositório do GitHub (`whatsapp-webhook`)
-- Configurações:
-  - **Name:** whatsapp-webhook (ou o que preferir)
-  - **Region:** qualquer uma
-  - **Branch:** main
-  - **Runtime:** Node
-  - **Build Command:** `npm install`
-  - **Start Command:** `npm start`
-  - **Instance Type:** Free
+## Passo 2 — Subir os arquivos no GitHub
 
-### 4. Configure as variáveis de ambiente no Render
-Na aba **Environment** do seu Web Service, adicione:
+Substitua os 3 arquivos do seu repositório (`index.js`, `package.json`,
+`README.md`) pelos novos.
+
+## Passo 3 — Configurar variáveis de ambiente no Render
+
+Na aba **Environment** do seu Web Service no Render, confirme/adicione:
 
 | Nome | Valor |
 |---|---|
-| `VERIFY_TOKEN` | invente uma senha, ex: `minhasenha123` |
-| `WHATSAPP_TOKEN` | o token de acesso da API (pegue no WhatsApp Manager → Configurações da API) |
-| `PHONE_NUMBER_ID` | o ID do número (pegue no WhatsApp Manager → Números de telefone) |
+| `VERIFY_TOKEN` | (já configurado) |
+| `WHATSAPP_TOKEN` | (já configurado) |
+| `PHONE_NUMBER_ID` | (já configurado) |
+| `ADMIN_PASSWORD` | (já configurado) |
+| `DATABASE_URL` | **nova** — cole aqui a connection string do Neon (passo 1) |
 
-### 5. Pegue a URL gerada pelo Render
-Algo como: `https://whatsapp-webhook-xxxx.onrender.com`
+Depois de salvar, o Render vai fazer o redeploy automaticamente.
 
-### 6. Configure o webhook no WhatsApp Manager
-No WhatsApp Manager, vá em **Configuração da API** (ou "Webhooks"):
-- **Callback URL:** `https://whatsapp-webhook-xxxx.onrender.com/webhook`
-- **Verify Token:** o mesmo valor que você colocou em `VERIFY_TOKEN` no passo 4
-- Clique em **Verificar e salvar**
-- Marque para "assinar" (subscribe) o campo **messages**
+## Passo 4 — Testar
 
-### Pronto!
-Agora, sempre que um cliente mandar a primeira mensagem (ou voltar depois de
-24h sem contato), ele recebe a mensagem de boas-vindas automaticamente.
+Acesse `https://SEU-APP.onrender.com/inbox`, entre com a senha e confirme que
+a lista de conversas aparece (vai estar vazia até chegar uma mensagem nova).
+Manda uma mensagem de teste pro seu número de WhatsApp Business e veja se ela
+aparece na inbox. Reinicie o serviço no Render (Manual Deploy → Deploy) e
+confira que a conversa **continua lá**.
 
-## Observações importantes
+## O que mudou em relação à versão anterior
+
+- As conversas e o controle de "quem já recebeu a saudação" agora ficam
+  salvos no Postgres, não mais em memória. Isso resolve o problema de tudo
+  sumir quando o Render reinicia o servidor (o que acontece de vez em quando
+  no plano free).
+- Isso também corrige, de brinde, o probleminha que estava anotado no README
+  antigo: antes, se o servidor reiniciasse, o controle de "quem já recebeu a
+  mensagem de boas-vindas" zerava e a saudação podia ser enviada de novo pra
+  quem já tinha recebido. Agora isso fica salvo também.
+
+## Observações importantes (continuam valendo)
 
 - O plano **Free** do Render "dorme" depois de um tempo sem uso e demora
   uns 30-50 segundos para "acordar" na primeira mensagem do dia. Isso é
   normal e não afeta o funcionamento, só pode atrasar a primeira resposta.
-- O controle de "quem já recebeu a mensagem" fica na memória do servidor.
-  Se o servidor reiniciar (o que acontece de vez em quando no plano free),
-  esse controle é zerado e a saudação pode ser enviada de novo para alguém
-  que já tinha recebido. Não é um problema grave, mas é uma limitação do
-  plano gratuito.
 - Para alterar o texto da mensagem, edite a constante `MENSAGEM_BOAS_VINDAS`
   no arquivo `index.js`.
+- O plano free do Neon pode "pausar" o banco depois de um tempo sem uso,
+  mas ele acorda sozinho na próxima consulta (parecido com o Render), sem
+  perder nenhum dado.
