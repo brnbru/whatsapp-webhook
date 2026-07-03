@@ -20,22 +20,38 @@ const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsAp
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
 const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
 
-// Mensagem de boas-vindas (curta — os detalhes de cada assunto ficam nos botões)
+// ==========================================
+// TEXTOS DAS MENSAGENS — é só editar aqui embaixo pra mudar o que o bot fala.
+// Depois de editar, salva o arquivo, sobe pro GitHub e o Render atualiza sozinho.
+// ==========================================
+
+// Mensagem de boas-vindas (a primeira coisa que o cliente recebe)
 const MENSAGEM_BOAS_VINDAS = 'Olá! 😊 Obrigada por entrar em contato com a DesejoChic.';
 
-// Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
-const HORAS_PARA_RESETAR = 24;
+// Texto que acompanha os botões do menu
+const MENSAGEM_MENU = 'Como podemos te ajudar hoje?';
 
-// Mensagens de resposta para cada botão do menu
+// Resposta quando o cliente clica em "Vendas"
 const MENSAGEM_VENDAS = 'Show! Me conta o que você está procurando (produto, tamanho, cor) que já te ajudo por aqui. 😊';
 
+// Resposta quando o cliente clica em "Pós-venda"
 const MENSAGEM_POS_VENDA = `Para pós-venda (trocas, devoluções ou problemas com pedido), atendemos apenas por e-mail, para um retorno mais completo:
 sac@desejochic.com.br
 
 Ou pelo formulário de suporte:
 https://www.desejochic.com.br/suporte-ao-cliente/`;
 
+// Resposta quando o cliente clica em "Encerrar atendimento"
 const MENSAGEM_ENCERRAMENTO = 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 💚';
+
+// Resposta quando o cliente escreve texto em vez de clicar em um botão do menu
+const MENSAGEM_NAO_ENTENDI = 'Não entendi, pode clicar em um dos botões acima pra eu te ajudar melhor. 🙂';
+
+// Resposta quando o cliente tenta clicar em outro botão depois de já ter escolhido um
+const MENSAGEM_JA_ESCOLHEU = 'Você já selecionou uma opção nesta conversa. Se quiser tratar de outro assunto, é só escrever aqui. 😊';
+
+// Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
+const HORAS_PARA_RESETAR = 24;
 
 // ==========================================
 // Banco de dados (Postgres)
@@ -58,6 +74,10 @@ async function iniciarBanco() {
       ultimo_contato BIGINT
     );
   `);
+  // Colunas de controle do menu de botões (adicionadas depois — o IF NOT EXISTS
+  // garante que funciona tanto num banco novo quanto num que já existia antes)
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS aguardando_menu BOOLEAN NOT NULL DEFAULT false;`);
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS opcao_escolhida TEXT;`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mensagens (
       id SERIAL PRIMARY KEY,
@@ -90,13 +110,31 @@ async function salvarMensagem(numero, de, texto) {
   );
 }
 
-async function pegarUltimoContato(numero) {
-  const r = await pool.query(`SELECT ultimo_contato FROM contatos WHERE numero = $1`, [numero]);
-  return r.rows[0] ? Number(r.rows[0].ultimo_contato) : null;
+// Busca o estado atual de um contato: quando foi o último contato, se o menu
+// de botões está esperando resposta, e qual opção (se alguma) já foi escolhida
+async function pegarEstadoContato(numero) {
+  const r = await pool.query(
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida FROM contatos WHERE numero = $1`,
+    [numero]
+  );
+  if (!r.rows[0]) return null;
+  return {
+    ultimoContato: Number(r.rows[0].ultimo_contato),
+    aguardandoMenu: r.rows[0].aguardando_menu,
+    opcaoEscolhida: r.rows[0].opcao_escolhida,
+  };
 }
 
 async function atualizarUltimoContato(numero, timestamp) {
   await pool.query(`UPDATE contatos SET ultimo_contato = $1 WHERE numero = $2`, [timestamp, numero]);
+}
+
+// Atualiza o estado do menu de botões para um contato
+async function definirEstadoMenu(numero, aguardandoMenu, opcaoEscolhida) {
+  await pool.query(
+    `UPDATE contatos SET aguardando_menu = $1, opcao_escolhida = $2 WHERE numero = $3`,
+    [aguardandoMenu, opcaoEscolhida, numero]
+  );
 }
 
 // ==========================================
@@ -133,38 +171,57 @@ app.post('/webhook', async (req, res) => {
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
 
     await garantirContato(numeroCliente, nomeCliente);
+    const estado = await pegarEstadoContato(numeroCliente);
 
-    // Cliente clicou em um dos botões do menu (Vendas / Pós-venda / Encerrar)
+    // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
       const botaoId = mensagem.interactive.button_reply.id;
       const botaoTitulo = mensagem.interactive.button_reply.title;
 
       await salvarMensagem(numeroCliente, 'cliente', `Selecionou: ${botaoTitulo}`);
+
+      // Se já tinha escolhido uma opção nesta conversa, bloqueia e avisa
+      // (evita que ele clique em vários botões diferentes na mesma conversa)
+      if (estado?.opcaoEscolhida) {
+        await enviarMensagem(numeroCliente, MENSAGEM_JA_ESCOLHEU);
+        await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_JA_ESCOLHEU);
+        return;
+      }
+
       await atualizarUltimoContato(numeroCliente, Date.now());
+      await definirEstadoMenu(numeroCliente, false, botaoId);
       await tratarBotaoClicado(numeroCliente, botaoId);
       return;
     }
 
-    // Mensagem de texto normal
+    // ---- Mensagem de texto normal ----
     const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
     await salvarMensagem(numeroCliente, 'cliente', textoRecebido);
 
-    // Lógica da saudação automática (igual antes, mas consultando o banco)
+    // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
+    if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
+      await atualizarUltimoContato(numeroCliente, Date.now());
+      await enviarMensagem(numeroCliente, MENSAGEM_NAO_ENTENDI);
+      await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_NAO_ENTENDI);
+      return;
+    }
+
+    // Lógica da saudação automática
     const agora = Date.now();
-    const ultima = await pegarUltimoContato(numeroCliente);
-    const horasDesdeUltimoContato = ultima ? (agora - ultima) / (1000 * 60 * 60) : Infinity;
+    const horasDesdeUltimoContato = estado?.ultimoContato ? (agora - estado.ultimoContato) / (1000 * 60 * 60) : Infinity;
     await atualizarUltimoContato(numeroCliente, agora);
 
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
       await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
 
-      await enviarBotoes(numeroCliente, 'Como podemos te ajudar hoje?', [
+      await enviarBotoes(numeroCliente, MENSAGEM_MENU, [
         { id: 'vendas', titulo: 'Vendas' },
         { id: 'pos_venda', titulo: 'Pós-venda' },
         { id: 'encerrar', titulo: 'Encerrar atendimento' },
       ]);
       await salvarMensagem(numeroCliente, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
+      await definirEstadoMenu(numeroCliente, true, null); // começa a esperar a escolha do cliente
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
@@ -188,7 +245,7 @@ async function tratarBotaoClicado(numero, botaoId) {
       await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
       break;
     default:
-      resposta = 'Não entendi essa opção, pode escrever sua dúvida que te ajudo por aqui.';
+      resposta = MENSAGEM_NAO_ENTENDI;
   }
 
   await enviarMensagem(numero, resposta);
@@ -359,7 +416,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
 app.get('/api/conversas/:numero', checarSenha, async (req, res) => {
   try {
     const numero = req.params.numero;
-    const contato = await pool.query(`SELECT nome FROM contatos WHERE numero = $1`, [numero]);
+    const contato = await pool.query(`SELECT nome, ultimo_contato FROM contatos WHERE numero = $1`, [numero]);
     if (contato.rows.length === 0) {
       return res.status(404).json({ erro: 'Conversa não encontrada' });
     }
@@ -371,6 +428,9 @@ app.get('/api/conversas/:numero', checarSenha, async (req, res) => {
 
     res.json({
       nome: contato.rows[0].nome,
+      // ultimo_contato = 0 indica que o atendimento foi finalizado (manualmente
+      // ou pelo botão "Encerrar atendimento") e ainda não teve contato novo
+      finalizado: Number(contato.rows[0].ultimo_contato) === 0 && msgs.rows.length > 0,
       mensagens: msgs.rows.map(m => ({ de: m.de, texto: m.texto, hora: Number(m.hora) })),
     });
   } catch (erro) {
@@ -404,7 +464,10 @@ app.post('/api/conversas/:numero/finalizar', checarSenha, async (req, res) => {
   const numero = req.params.numero;
 
   try {
-    const r = await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
+    const r = await pool.query(
+      `UPDATE contatos SET ultimo_contato = 0, aguardando_menu = false, opcao_escolhida = NULL WHERE numero = $1`,
+      [numero]
+    );
     if (r.rowCount === 0) {
       return res.status(404).json({ erro: 'Conversa não encontrada' });
     }
@@ -457,6 +520,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .enviar-area button { padding: 10px 20px; background: #25D366; color: white; border: none; border-radius: 20px; cursor: pointer; }
   .vazio { padding: 40px; text-align: center; color: #999; }
   .erro { color: #d32f2f; font-size: 13px; margin-top: 6px; }
+  .badge-finalizado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #d9fdd3; color: #075E54; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
 </style>
 </head>
 <body>
@@ -553,6 +617,12 @@ function atualizarMensagensSeAberta() {
         div.innerHTML = escapeHtml(m.texto) + '<div class="hora">' + hora + '</div>';
         area.appendChild(div);
       });
+      if (dados.finalizado) {
+        const badge = document.createElement('div');
+        badge.className = 'badge-finalizado';
+        badge.textContent = '✅ Atendimento finalizado';
+        area.appendChild(badge);
+      }
       area.scrollTop = area.scrollHeight;
     });
 }
