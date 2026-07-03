@@ -43,13 +43,13 @@ Ou preencha o formulário abaixo:
 https://www.desejochic.com.br/suporte-ao-cliente/`;
 
 // Resposta quando o cliente clica em "Encerrar atendimento"
-const MENSAGEM_ENCERRAMENTO = 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 💚';
+const MENSAGEM_ENCERRAMENTO = 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊';
 
 // Resposta quando o cliente escreve texto em vez de clicar em um botão do menu
-const MENSAGEM_NAO_ENTENDI = 'Não entendi, pode clicar em um dos botões acima pra eu te ajudar melhor. 🙂';
+const MENSAGEM_NAO_ENTENDI = 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂';
 
 // Resposta quando o cliente tenta clicar em outro botão depois de já ter escolhido um
-const MENSAGEM_JA_ESCOLHEU = 'Você já selecionou uma opção nesta conversa. Se quiser tratar de outro assunto, é só escrever aqui. 😊';
+const MENSAGEM_JA_ESCOLHEU = 'Você já selecionou uma opção nesta conversa. 😊';
 
 // Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
