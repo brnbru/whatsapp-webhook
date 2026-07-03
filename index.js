@@ -26,19 +26,20 @@ const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres 
 // ==========================================
 
 // Mensagem de boas-vindas (a primeira coisa que o cliente recebe)
-const MENSAGEM_BOAS_VINDAS = 'Olá! 😊 Obrigada por entrar em contato com a DesejoChic.';
+const MENSAGEM_BOAS_VINDAS = 'Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
+  
+Atendimento: segunda à sexta, das 10h às 17h.';
 
 // Texto que acompanha os botões do menu
 const MENSAGEM_MENU = 'Como podemos te ajudar hoje?';
 
 // Resposta quando o cliente clica em "Vendas"
-const MENSAGEM_VENDAS = 'Show! Me conta o que você está procurando (produto, tamanho, cor) que já te ajudo por aqui. 😊';
+const MENSAGEM_VENDAS = 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! <b>Tempo médio de resposta: 1-4h</b>';
 
 // Resposta quando o cliente clica em "Pós-venda"
-const MENSAGEM_POS_VENDA = `Para pós-venda (trocas, devoluções ou problemas com pedido), atendemos apenas por e-mail, para um retorno mais completo:
-sac@desejochic.com.br
+const MENSAGEM_POS_VENDA = `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
 
-Ou pelo formulário de suporte:
+Ou preencha o formulário abaixo:
 https://www.desejochic.com.br/suporte-ao-cliente/`;
 
 // Resposta quando o cliente clica em "Encerrar atendimento"
