@@ -26,15 +26,15 @@ const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres 
 // ==========================================
 
 // Mensagem de boas-vindas (a primeira coisa que o cliente recebe)
-const MENSAGEM_BOAS_VINDAS = 'Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
-  
-Atendimento: segunda à sexta, das 10h às 17h.';
+const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
+
+Atendimento: segunda à sexta, das 10h às 17h.`;
 
 // Texto que acompanha os botões do menu
 const MENSAGEM_MENU = 'Como podemos te ajudar hoje?';
 
 // Resposta quando o cliente clica em "Vendas"
-const MENSAGEM_VENDAS = 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! <b>Tempo médio de resposta: 1-4h</b>';
+const MENSAGEM_VENDAS = 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h*';
 
 // Resposta quando o cliente clica em "Pós-venda"
 const MENSAGEM_POS_VENDA = `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
@@ -181,11 +181,12 @@ app.post('/webhook', async (req, res) => {
 
       await salvarMensagem(numeroCliente, 'cliente', `Selecionou: ${botaoTitulo}`);
 
-      // Se já tinha escolhido uma opção nesta conversa, bloqueia e avisa
+      // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
       // (evita que ele clique em vários botões diferentes na mesma conversa)
       if (estado?.opcaoEscolhida) {
         await enviarMensagem(numeroCliente, MENSAGEM_JA_ESCOLHEU);
         await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_JA_ESCOLHEU);
+        await enviarMenu(numeroCliente);
         return;
       }
 
@@ -204,6 +205,7 @@ app.post('/webhook', async (req, res) => {
       await atualizarUltimoContato(numeroCliente, Date.now());
       await enviarMensagem(numeroCliente, MENSAGEM_NAO_ENTENDI);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_NAO_ENTENDI);
+      await enviarMenu(numeroCliente);
       return;
     }
 
@@ -215,19 +217,24 @@ app.post('/webhook', async (req, res) => {
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
       await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
-
-      await enviarBotoes(numeroCliente, MENSAGEM_MENU, [
-        { id: 'vendas', titulo: 'Vendas' },
-        { id: 'pos_venda', titulo: 'Pós-venda' },
-        { id: 'encerrar', titulo: 'Encerrar atendimento' },
-      ]);
-      await salvarMensagem(numeroCliente, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
-      await definirEstadoMenu(numeroCliente, true, null); // começa a esperar a escolha do cliente
+      await enviarMenu(numeroCliente);
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
   }
 });
+
+// Envia o menu de botões (Vendas / Pós-venda / Encerrar) e marca que está
+// esperando o cliente escolher uma opção
+async function enviarMenu(numero) {
+  await enviarBotoes(numero, MENSAGEM_MENU, [
+    { id: 'vendas', titulo: 'Vendas' },
+    { id: 'pos_venda', titulo: 'Pós-venda' },
+    { id: 'encerrar', titulo: 'Encerrar atendimento' },
+  ]);
+  await salvarMensagem(numero, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
+  await definirEstadoMenu(numero, true, null);
+}
 
 // Decide o que responder quando o cliente clica em um botão do menu
 async function tratarBotaoClicado(numero, botaoId) {
