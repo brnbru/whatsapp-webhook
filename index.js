@@ -37,6 +37,17 @@ https://www.desejochic.com.br/suporte-ao-cliente/`;
 // Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
 
+// Mensagens de resposta para cada botão do menu
+const MENSAGEM_VENDAS = 'Show! Me conta o que você está procurando (produto, tamanho, cor) que já te ajudo por aqui. 😊';
+
+const MENSAGEM_POS_VENDA = `Para pós-venda (trocas, devoluções ou problemas com pedido), atendemos apenas por e-mail, para um retorno mais completo:
+sac@desejochic.com.br
+
+Ou pelo formulário de suporte:
+https://www.desejochic.com.br/suporte-ao-cliente/`;
+
+const MENSAGEM_ENCERRAMENTO = 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 💚';
+
 // ==========================================
 // Banco de dados (Postgres)
 // ==========================================
@@ -131,10 +142,22 @@ app.post('/webhook', async (req, res) => {
 
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
-    const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
 
-    // Guarda o contato e a mensagem no banco
     await garantirContato(numeroCliente, nomeCliente);
+
+    // Cliente clicou em um dos botões do menu (Vendas / Pós-venda / Encerrar)
+    if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
+      const botaoId = mensagem.interactive.button_reply.id;
+      const botaoTitulo = mensagem.interactive.button_reply.title;
+
+      await salvarMensagem(numeroCliente, 'cliente', `Selecionou: ${botaoTitulo}`);
+      await atualizarUltimoContato(numeroCliente, Date.now());
+      await tratarBotaoClicado(numeroCliente, botaoId);
+      return;
+    }
+
+    // Mensagem de texto normal
+    const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
     await salvarMensagem(numeroCliente, 'cliente', textoRecebido);
 
     // Lógica da saudação automática (igual antes, mas consultando o banco)
@@ -146,14 +169,45 @@ app.post('/webhook', async (req, res) => {
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
       await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
+
+      await enviarBotoes(numeroCliente, 'Como podemos te ajudar hoje?', [
+        { id: 'vendas', titulo: 'Vendas' },
+        { id: 'pos_venda', titulo: 'Pós-venda' },
+        { id: 'encerrar', titulo: 'Encerrar atendimento' },
+      ]);
+      await salvarMensagem(numeroCliente, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
   }
 });
 
+// Decide o que responder quando o cliente clica em um botão do menu
+async function tratarBotaoClicado(numero, botaoId) {
+  let resposta;
+
+  switch (botaoId) {
+    case 'vendas':
+      resposta = MENSAGEM_VENDAS;
+      break;
+    case 'pos_venda':
+      resposta = MENSAGEM_POS_VENDA;
+      break;
+    case 'encerrar':
+      resposta = MENSAGEM_ENCERRAMENTO;
+      // Reseta o controle de 24h: se o cliente escrever de novo, é tratado como conversa nova
+      await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
+      break;
+    default:
+      resposta = 'Não entendi essa opção, pode escrever sua dúvida que te ajudo por aqui.';
+  }
+
+  await enviarMensagem(numero, resposta);
+  await salvarMensagem(numero, 'empresa', resposta);
+}
+
 // ==========================================
-// Função que chama a API da Meta para enviar mensagem
+// Funções que chamam a API da Meta para enviar mensagens
 // ==========================================
 async function enviarMensagem(para, texto) {
   const url = `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`;
@@ -178,6 +232,44 @@ async function enviarMensagem(para, texto) {
     throw new Error(JSON.stringify(dados));
   } else {
     console.log('Mensagem enviada para', para);
+  }
+  return dados;
+}
+
+// Envia uma mensagem com até 3 botões de resposta rápida.
+// botoes: [{ id: 'vendas', titulo: 'Vendas' }, ...] (título com no máximo 20 caracteres)
+async function enviarBotoes(para, corpo, botoes) {
+  const url = `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`;
+
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: para,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: corpo },
+        action: {
+          buttons: botoes.map(b => ({
+            type: 'reply',
+            reply: { id: b.id, title: b.titulo },
+          })),
+        },
+      },
+    }),
+  });
+
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    console.error('Erro ao enviar botões:', dados);
+    throw new Error(JSON.stringify(dados));
+  } else {
+    console.log('Botões enviados para', para);
   }
   return dados;
 }
