@@ -20,19 +20,8 @@ const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsAp
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
 const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
 
-// Mensagem de boas-vindas
-const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
-
-Nosso WhatsApp é destinado a dúvidas sobre produtos e atendimento.
-
-Pós-venda (trocas, devoluções ou problemas com pedido): esses assuntos são atendidos apenas por e-mail, para um retorno mais completo.
-sac@desejochic.com.br
-
-Atendimento: segunda à sexta, das 10h às 17h.
-Tempo médio de resposta: 1h a 4h.
-
-Se preferir, você também pode descrever sua solicitação pelo formulário de suporte:
-https://www.desejochic.com.br/suporte-ao-cliente/`;
+// Mensagem de boas-vindas (curta — os detalhes de cada assunto ficam nos botões)
+const MENSAGEM_BOAS_VINDAS = 'Olá! 😊 Obrigada por entrar em contato com a DesejoChic.';
 
 // Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
