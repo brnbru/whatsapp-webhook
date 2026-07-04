@@ -554,6 +554,37 @@ setInterval(() => {
 
 // Lista todas as conversas (resumo)
 // Devolve a chave pública VAPID, pra o navegador poder se inscrever no push
+// Registra um número de telefone na Cloud API (etapa técnica que às vezes
+// fica pendente mesmo depois do número já estar verificado por SMS).
+// Chama isso UMA VEZ por número, quando o WhatsApp Manager mostrar "Pendente"
+// com o aviso de "registre este número usando a API de registro".
+app.post('/api/registrar-numero', checarSenha, async (req, res) => {
+  const { phoneNumberId, pin } = req.body;
+  if (!phoneNumberId || !pin) {
+    return res.status(400).json({ erro: 'Preencha phoneNumberId e pin (6 dígitos)' });
+  }
+
+  try {
+    const resposta = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/register`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messaging_product: 'whatsapp', pin }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) {
+      console.error('Erro ao registrar número:', dados);
+      return res.status(500).json({ erro: dados.error?.message || 'Falha ao registrar número', detalhes: dados });
+    }
+    res.json(dados);
+  } catch (erro) {
+    console.error('Erro ao registrar número:', erro);
+    res.status(500).json({ erro: 'Falha ao registrar número' });
+  }
+});
+
 app.get('/api/push-chave-publica', checarSenha, (req, res) => {
   if (!VAPID_PUBLIC_KEY) {
     return res.status(500).json({ erro: 'Push não configurado no servidor' });
