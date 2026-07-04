@@ -79,6 +79,12 @@ async function iniciarBanco() {
   // garante que funciona tanto num banco novo quanto num que já existia antes)
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS aguardando_menu BOOLEAN NOT NULL DEFAULT false;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS opcao_escolhida TEXT;`);
+  // Guarda qual dos SEUS números de WhatsApp recebeu as mensagens desse cliente,
+  // pra responder pelo número certo quando você tiver mais de um número cadastrado
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
+  // Número de telefone "de verdade" (ex: 5511912855054), só pra exibir na inbox
+  // e deixar fácil identificar qual portal/número atendeu cada cliente
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS numero_empresa_exibicao TEXT;`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mensagens (
       id SERIAL PRIMARY KEY,
@@ -94,13 +100,16 @@ async function iniciarBanco() {
   console.log('Banco de dados pronto.');
 }
 
-// Garante que o contato existe, atualiza o nome se vier um novo
-async function garantirContato(numero, nome) {
+// Garante que o contato existe, atualiza o nome e o número da empresa que recebeu a mensagem
+async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibicao) {
   await pool.query(
-    `INSERT INTO contatos (numero, nome, ultimo_contato)
-     VALUES ($1, $2, 0)
-     ON CONFLICT (numero) DO UPDATE SET nome = COALESCE($2, contatos.nome)`,
-    [numero, nome || numero]
+    `INSERT INTO contatos (numero, nome, ultimo_contato, phone_number_id, numero_empresa_exibicao)
+     VALUES ($1, $2, 0, $3, $4)
+     ON CONFLICT (numero) DO UPDATE SET
+       nome = COALESCE($2, contatos.nome),
+       phone_number_id = COALESCE($3, contatos.phone_number_id),
+       numero_empresa_exibicao = COALESCE($4, contatos.numero_empresa_exibicao)`,
+    [numero, nome || numero, phoneNumberId || null, numeroEmpresaExibicao || null]
   );
 }
 
@@ -112,10 +121,11 @@ async function salvarMensagem(numero, de, texto) {
 }
 
 // Busca o estado atual de um contato: quando foi o último contato, se o menu
-// de botões está esperando resposta, e qual opção (se alguma) já foi escolhida
+// de botões está esperando resposta, qual opção já foi escolhida, e por qual
+// dos seus números de WhatsApp essa conversa está passando
 async function pegarEstadoContato(numero) {
   const r = await pool.query(
-    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida FROM contatos WHERE numero = $1`,
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, phone_number_id FROM contatos WHERE numero = $1`,
     [numero]
   );
   if (!r.rows[0]) return null;
@@ -123,6 +133,7 @@ async function pegarEstadoContato(numero) {
     ultimoContato: Number(r.rows[0].ultimo_contato),
     aguardandoMenu: r.rows[0].aguardando_menu,
     opcaoEscolhida: r.rows[0].opcao_escolhida,
+    phoneNumberId: r.rows[0].phone_number_id,
   };
 }
 
@@ -170,9 +181,16 @@ app.post('/webhook', async (req, res) => {
 
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
+    // Qual dos SEUS números de WhatsApp recebeu essa mensagem (importante
+    // quando você tem mais de um número cadastrado no mesmo app da Meta)
+    const phoneNumberId = value?.metadata?.phone_number_id;
+    const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
 
-    await garantirContato(numeroCliente, nomeCliente);
+    await garantirContato(numeroCliente, nomeCliente, phoneNumberId, numeroEmpresaExibicao);
     const estado = await pegarEstadoContato(numeroCliente);
+    // Usa o número que recebeu a mensagem agora; se por algum motivo não vier
+    // (não deveria acontecer), cai pro que já estava salvo, e por último pro .env
+    const numeroEmpresa = phoneNumberId || estado?.phoneNumberId || PHONE_NUMBER_ID;
 
     // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
@@ -184,15 +202,15 @@ app.post('/webhook', async (req, res) => {
       // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
       // (evita que ele clique em vários botões diferentes na mesma conversa)
       if (estado?.opcaoEscolhida) {
-        await enviarMensagem(numeroCliente, MENSAGEM_JA_ESCOLHEU);
+        await enviarMensagem(numeroCliente, MENSAGEM_JA_ESCOLHEU, numeroEmpresa);
         await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_JA_ESCOLHEU);
-        await enviarMenu(numeroCliente);
+        await enviarMenu(numeroCliente, numeroEmpresa);
         return;
       }
 
       await atualizarUltimoContato(numeroCliente, Date.now());
       await definirEstadoMenu(numeroCliente, false, botaoId);
-      await tratarBotaoClicado(numeroCliente, botaoId);
+      await tratarBotaoClicado(numeroCliente, botaoId, numeroEmpresa);
       return;
     }
 
@@ -203,9 +221,9 @@ app.post('/webhook', async (req, res) => {
     // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
       await atualizarUltimoContato(numeroCliente, Date.now());
-      await enviarMensagem(numeroCliente, MENSAGEM_NAO_ENTENDI);
+      await enviarMensagem(numeroCliente, MENSAGEM_NAO_ENTENDI, numeroEmpresa);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_NAO_ENTENDI);
-      await enviarMenu(numeroCliente);
+      await enviarMenu(numeroCliente, numeroEmpresa);
       return;
     }
 
@@ -215,9 +233,9 @@ app.post('/webhook', async (req, res) => {
     await atualizarUltimoContato(numeroCliente, agora);
 
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
-      await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS);
+      await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS, numeroEmpresa);
       await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
-      await enviarMenu(numeroCliente);
+      await enviarMenu(numeroCliente, numeroEmpresa);
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
@@ -226,18 +244,18 @@ app.post('/webhook', async (req, res) => {
 
 // Envia o menu de botões (Vendas / Pós-venda / Encerrar) e marca que está
 // esperando o cliente escolher uma opção
-async function enviarMenu(numero) {
+async function enviarMenu(numero, numeroEmpresa) {
   await enviarBotoes(numero, MENSAGEM_MENU, [
     { id: 'vendas', titulo: 'Vendas' },
     { id: 'pos_venda', titulo: 'Pós-venda' },
     { id: 'encerrar', titulo: 'Encerrar atendimento' },
-  ]);
+  ], numeroEmpresa);
   await salvarMensagem(numero, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
   await definirEstadoMenu(numero, true, null);
 }
 
 // Decide o que responder quando o cliente clica em um botão do menu
-async function tratarBotaoClicado(numero, botaoId) {
+async function tratarBotaoClicado(numero, botaoId, numeroEmpresa) {
   let resposta;
 
   switch (botaoId) {
@@ -256,15 +274,15 @@ async function tratarBotaoClicado(numero, botaoId) {
       resposta = MENSAGEM_NAO_ENTENDI;
   }
 
-  await enviarMensagem(numero, resposta);
+  await enviarMensagem(numero, resposta, numeroEmpresa);
   await salvarMensagem(numero, 'empresa', resposta);
 }
 
 // ==========================================
 // Funções que chamam a API da Meta para enviar mensagens
 // ==========================================
-async function enviarMensagem(para, texto) {
-  const url = `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`;
+async function enviarMensagem(para, texto, numeroEmpresa) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
   const resposta = await fetch(url, {
     method: 'POST',
@@ -292,8 +310,8 @@ async function enviarMensagem(para, texto) {
 
 // Envia uma mensagem com até 3 botões de resposta rápida.
 // botoes: [{ id: 'vendas', titulo: 'Vendas' }, ...] (título com no máximo 20 caracteres)
-async function enviarBotoes(para, corpo, botoes) {
-  const url = `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`;
+async function enviarBotoes(para, corpo, botoes, numeroEmpresa) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
   const resposta = await fetch(url, {
     method: 'POST',
@@ -391,7 +409,7 @@ setInterval(() => {
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
-      SELECT c.numero, c.nome,
+      SELECT c.numero, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao,
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
              (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero) AS total_mensagens
@@ -405,13 +423,20 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
       ORDER BY m.hora DESC NULLS LAST
     `);
 
-    const lista = r.rows.map(row => ({
-      numero: row.numero,
-      nome: row.nome,
-      ultimaMensagem: row.ultima_mensagem || '',
-      ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
-      totalMensagens: Number(row.total_mensagens),
-    }));
+    const lista = r.rows.map(row => {
+      const totalMensagens = Number(row.total_mensagens);
+      const finalizado = Number(row.ultimo_contato) === 0 && totalMensagens > 0;
+      return {
+        numero: row.numero,
+        nome: row.nome,
+        ultimaMensagem: row.ultima_mensagem || '',
+        ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
+        totalMensagens,
+        finalizado,
+        aguardandoMenu: !finalizado && row.aguardando_menu,
+        portal: row.numero_empresa_exibicao || 'Não identificado',
+      };
+    });
 
     res.json(lista);
   } catch (erro) {
@@ -455,7 +480,12 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   }
 
   try {
-    await enviarMensagem(numero, texto);
+    // Descobre por qual dos seus números essa conversa está passando,
+    // pra responder pelo número certo (importante com mais de um número cadastrado)
+    const estado = await pegarEstadoContato(numero);
+    const numeroEmpresa = estado?.phoneNumberId || PHONE_NUMBER_ID;
+
+    await enviarMensagem(numero, texto, numeroEmpresa);
     await garantirContato(numero);
     await salvarMensagem(numero, 'empresa', texto);
     res.json({ sucesso: true });
@@ -507,13 +537,20 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   #login button { width: 100%; padding: 10px; background: #25D366; color: white; border: none; border-radius: 6px; font-size: 15px; cursor: pointer; }
   #app { display: none; height: 100vh; }
   .container { display: flex; height: 100vh; }
-  .sidebar { width: 320px; background: white; border-right: 1px solid #e0e0e0; overflow-y: auto; }
+  .sidebar { width: 320px; background: white; border-right: 1px solid #e0e0e0; overflow-y: auto; display: flex; flex-direction: column; }
   .sidebar h2 { padding: 16px; margin: 0; background: #075E54; color: white; font-size: 18px; }
+  .seletor-portal { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
+  .seletor-portal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; background: #f7f7f7; }
+  .abas-status { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
+  .aba-status { flex: 1; text-align: center; padding: 7px 4px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; background: #f0f2f5; color: #667781; white-space: nowrap; }
+  .aba-status.ativa { background: #075E54; color: white; }
+  .lista-conversas-scroll { flex: 1; overflow-y: auto; }
   .conversa-item { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
   .conversa-item:hover { background: #f5f5f5; }
   .conversa-item.ativa { background: #e9edef; }
   .conversa-item .nome { font-weight: 600; font-size: 14px; }
   .conversa-item .preview { font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .conversa-item .portal-tag { font-size: 11px; color: #075E54; background: #d9fdd3; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; }
   .chat { flex: 1; display: flex; flex-direction: column; background: #efeae2; }
   .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .chat-header .btn-finalizar { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -544,7 +581,17 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   <div class="container">
     <div class="sidebar">
       <h2>Conversas - DesejoChic</h2>
-      <div id="listaConversas"></div>
+      <div class="seletor-portal">
+        <select id="seletorPortal" onchange="renderizarLista()">
+          <option value="todos">Todos os números</option>
+        </select>
+      </div>
+      <div class="abas-status">
+        <div class="aba-status ativa" data-aba="entrada" onclick="mudarAba('entrada')">Entrada <span id="contagemEntrada"></span></div>
+        <div class="aba-status" data-aba="esperando" onclick="mudarAba('esperando')">Esperando <span id="contagemEsperando"></span></div>
+        <div class="aba-status" data-aba="finalizados" onclick="mudarAba('finalizados')">Finalizados <span id="contagemFinalizados"></span></div>
+      </div>
+      <div class="lista-conversas-scroll" id="listaConversas"></div>
     </div>
     <div class="chat">
       <div id="chatVazio" class="vazio">Selecione uma conversa à esquerda</div>
@@ -566,6 +613,8 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 <script>
 let senha = '';
 let numeroAtivo = null;
+let ultimaLista = [];
+let abaAtiva = 'entrada';
 
 function entrar() {
   senha = document.getElementById('senhaInput').value;
@@ -585,21 +634,74 @@ function entrar() {
     });
 }
 
+function mudarAba(aba) {
+  abaAtiva = aba;
+  document.querySelectorAll('.aba-status').forEach(el => {
+    el.classList.toggle('ativa', el.dataset.aba === aba);
+  });
+  renderizarLista();
+}
+
 function carregarConversas() {
   fetch('/api/conversas', { headers: { 'x-admin-password': senha } })
     .then(r => r.json())
     .then(lista => {
-      const container = document.getElementById('listaConversas');
-      container.innerHTML = '';
-      lista.forEach(c => {
-        const div = document.createElement('div');
-        div.className = 'conversa-item' + (c.numero === numeroAtivo ? ' ativa' : '');
-        div.onclick = () => abrirConversa(c.numero, c.nome);
-        div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div><div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>';
-        container.appendChild(div);
-      });
+      ultimaLista = lista;
+      atualizarSeletorPortal();
+      renderizarLista();
       if (numeroAtivo) atualizarMensagensSeAberta();
     });
+}
+
+// Mantém as opções do seletor de portal atualizadas com os números que já
+// receberam mensagem, sem perder a opção selecionada no momento
+function atualizarSeletorPortal() {
+  const select = document.getElementById('seletorPortal');
+  const selecionadoAntes = select.value || 'todos';
+  const portais = [...new Set(ultimaLista.map(c => c.portal))].sort();
+
+  select.innerHTML = '<option value="todos">Todos os números</option>' +
+    portais.map(p => '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>').join('');
+
+  if ([...select.options].some(o => o.value === selecionadoAntes)) {
+    select.value = selecionadoAntes;
+  }
+}
+
+function renderizarLista() {
+  const portalSelecionado = document.getElementById('seletorPortal').value || 'todos';
+  const listaDoPortal = portalSelecionado === 'todos'
+    ? ultimaLista
+    : ultimaLista.filter(c => c.portal === portalSelecionado);
+
+  const entrada = listaDoPortal.filter(c => !c.finalizado && !c.aguardandoMenu);
+  const esperando = listaDoPortal.filter(c => !c.finalizado && c.aguardandoMenu);
+  const finalizados = listaDoPortal.filter(c => c.finalizado);
+
+  document.getElementById('contagemEntrada').textContent = entrada.length || '';
+  document.getElementById('contagemEsperando').textContent = esperando.length || '';
+  document.getElementById('contagemFinalizados').textContent = finalizados.length || '';
+
+  const mapa = { entrada, esperando, finalizados };
+  const listaFiltrada = mapa[abaAtiva] || [];
+
+  const container = document.getElementById('listaConversas');
+  container.innerHTML = '';
+
+  if (listaFiltrada.length === 0) {
+    container.innerHTML = '<div class="vazio" style="padding:24px 16px;">Nenhuma conversa aqui</div>';
+    return;
+  }
+
+  listaFiltrada.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'conversa-item' + (c.numero === numeroAtivo ? ' ativa' : '');
+    div.onclick = () => abrirConversa(c.numero, c.nome);
+    div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div>' +
+      '<div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>' +
+      (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(c.portal) + '</div>' : '');
+    container.appendChild(div);
+  });
 }
 
 function abrirConversa(numero, nome) {
