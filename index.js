@@ -4,6 +4,7 @@
 
 const express = require('express');
 const { Pool } = require('pg');
+const webpush = require('web-push');
 const app = express();
 app.use(express.json());
 
@@ -19,6 +20,18 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN; // Token de acesso da API (Me
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsApp Manager
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
 const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
+
+// ==========================================
+// Web Push — notificações que chegam mesmo com o app/aba fechado
+// ==========================================
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
+
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+  webpush.setVapidDetails('mailto:contato@desejochic.com.br', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+} else {
+  console.error('ATENÇÃO: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY não configuradas. Notificações push não vão funcionar.');
+}
 
 // ==========================================
 // CONFIGURAÇÃO POR LOJA/NÚMERO — é só editar aqui embaixo pra mudar o que
@@ -164,6 +177,13 @@ async function iniciarBanco() {
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      subscription JSONB NOT NULL,
+      criado_em BIGINT NOT NULL
+    );
+  `);
   console.log('Banco de dados pronto.');
 }
 
@@ -225,6 +245,42 @@ async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEsc
   );
 }
 
+// Salva a inscrição de push de um dispositivo (celular/navegador do admin)
+async function salvarInscricaoPush(subscription) {
+  await pool.query(
+    `INSERT INTO push_subscriptions (endpoint, subscription, criado_em)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (endpoint) DO UPDATE SET subscription = $2`,
+    [subscription.endpoint, JSON.stringify(subscription), Date.now()]
+  );
+}
+
+async function removerInscricaoPush(endpoint) {
+  await pool.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [endpoint]);
+}
+
+// Manda a notificação push de verdade pra todos os dispositivos inscritos
+// (funciona mesmo com o app/aba fechado). Remove inscrições que expiraram.
+async function notificarTodosPorPush(payload) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return;
+
+  const r = await pool.query(`SELECT endpoint, subscription FROM push_subscriptions`);
+  const corpo = JSON.stringify(payload);
+
+  for (const linha of r.rows) {
+    try {
+      await webpush.sendNotification(linha.subscription, corpo);
+    } catch (erro) {
+      // Código 404/410 = inscrição expirou ou o usuário revogou a permissão
+      if (erro.statusCode === 404 || erro.statusCode === 410) {
+        await removerInscricaoPush(linha.endpoint);
+      } else {
+        console.error('Erro ao enviar push para', linha.endpoint, ':', erro.message);
+      }
+    }
+  }
+}
+
 // ==========================================
 // Verificação do webhook (a Meta chama isso 1x, ao configurar)
 // ==========================================
@@ -276,6 +332,12 @@ app.post('/webhook', async (req, res) => {
       const botaoTitulo = mensagem.interactive.button_reply.title;
 
       await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${botaoTitulo}`);
+      notificarTodosPorPush({
+        title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
+        body: `Selecionou: ${botaoTitulo}`,
+        tag: phoneNumberId + '|' + numeroCliente,
+        data: { numero: numeroCliente, phoneNumberId },
+      }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
       // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
       // (evita que ele clique em vários botões diferentes na mesma conversa)
@@ -295,6 +357,12 @@ app.post('/webhook', async (req, res) => {
     // ---- Mensagem de texto normal ----
     const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
     await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido);
+    notificarTodosPorPush({
+      title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
+      body: textoRecebido,
+      tag: phoneNumberId + '|' + numeroCliente,
+      data: { numero: numeroCliente, phoneNumberId },
+    }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
     // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
@@ -485,6 +553,36 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 // Lista todas as conversas (resumo)
+// Devolve a chave pública VAPID, pra o navegador poder se inscrever no push
+app.get('/api/push-chave-publica', checarSenha, (req, res) => {
+  if (!VAPID_PUBLIC_KEY) {
+    return res.status(500).json({ erro: 'Push não configurado no servidor' });
+  }
+  res.json({ chave: VAPID_PUBLIC_KEY });
+});
+
+// Registra a inscrição de push de um dispositivo
+app.post('/api/push-inscrever', checarSenha, async (req, res) => {
+  try {
+    await salvarInscricaoPush(req.body);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao salvar inscrição de push:', erro);
+    res.status(500).json({ erro: 'Falha ao salvar inscrição' });
+  }
+});
+
+// Remove a inscrição de push de um dispositivo (ex: usuário desativou)
+app.post('/api/push-desinscrever', checarSenha, async (req, res) => {
+  try {
+    if (req.body.endpoint) await removerInscricaoPush(req.body.endpoint);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao remover inscrição de push:', erro);
+    res.status(500).json({ erro: 'Falha ao remover inscrição' });
+  }
+});
+
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
@@ -645,6 +743,24 @@ app.get('/sw.js', (req, res) => {
     self.addEventListener('install', () => self.skipWaiting());
     self.addEventListener('activate', () => self.clients.claim());
     self.addEventListener('fetch', () => {}); // sem cache offline por enquanto
+
+    // Notificação push de verdade — chega mesmo com o app/aba fechado
+    self.addEventListener('push', (event) => {
+      let dados = {};
+      try { dados = event.data ? event.data.json() : {}; } catch (e) { /* ignora payload inválido */ }
+
+      event.waitUntil(
+        self.registration.showNotification(dados.title || 'Nova mensagem', {
+          body: dados.body || '',
+          icon: '/icon.svg',
+          badge: '/icon.svg',
+          tag: dados.tag,
+          renotify: true,
+          vibrate: [200, 100, 200],
+          data: dados.data || {},
+        })
+      );
+    });
 
     // Ao tocar na notificação, abre (ou foca) a aba da inbox
     self.addEventListener('notificationclick', (event) => {
@@ -834,7 +950,50 @@ function pedirPermissaoNotificacao() {
     alert('Seu navegador não suporta notificações.');
     return;
   }
-  Notification.requestPermission().then(() => atualizarBotaoNotificacao());
+  Notification.requestPermission().then(permissao => {
+    atualizarBotaoNotificacao();
+    if (permissao === 'granted') inscreverPush();
+  });
+}
+
+// Converte a chave pública VAPID (base64) pro formato que o navegador espera
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+let pushAtivo = false;
+
+// Inscreve este dispositivo pra receber notificações push de verdade,
+// que chegam mesmo com o app/aba fechado
+function inscreverPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    console.warn('Este navegador não suporta push de verdade — só notificação com o app aberto.');
+    return;
+  }
+
+  fetch('/api/push-chave-publica', { headers: { 'x-admin-password': senha } })
+    .then(r => r.json())
+    .then(dados => navigator.serviceWorker.ready.then(reg =>
+      reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(dados.chave),
+      })
+    ))
+    .then(subscription => fetch('/api/push-inscrever', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+      body: JSON.stringify(subscription),
+    }))
+    .then(() => {
+      pushAtivo = true;
+      console.log('Inscrito em notificações push de verdade (funciona com o app fechado).');
+    })
+    .catch(erro => console.error('Erro ao se inscrever em push:', erro));
 }
 
 // Compara a lista nova com a última vista e toca som / notifica quando um
@@ -863,7 +1022,13 @@ function checarMensagensNovas(lista) {
 // "banner" de verdade (com ícone, na central de notificações do celular),
 // em vez de um alerta simples só dentro do navegador
 function mostrarNotificacaoBanner(c) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') {
+    console.warn('Notificação não mostrada: permissão não concedida.');
+    return;
+  }
+  // Se o push de verdade já está ativo, o servidor mesmo vai mandar a
+  // notificação — evita mostrar duas (uma daqui, outra do push)
+  if (pushAtivo) return;
 
   const titulo = c.nome + ' • ' + (NOMES_LOJAS[c.portal] || c.portal);
   const opcoes = {
@@ -877,7 +1042,13 @@ function mostrarNotificacaoBanner(c) {
   };
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.ready.then(reg => reg.showNotification(titulo, opcoes));
+    navigator.serviceWorker.ready
+      .then(reg => reg.showNotification(titulo, opcoes))
+      .then(() => console.log('Notificação enviada via service worker.'))
+      .catch(erro => {
+        console.error('Falha ao notificar via service worker, tentando direto:', erro);
+        try { new Notification(titulo, opcoes); } catch (e) { console.error('Falha também no modo direto:', e); }
+      });
   } else {
     new Notification(titulo, opcoes);
   }
@@ -894,6 +1065,7 @@ function entrar() {
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       atualizarBotaoNotificacao();
+      if ('Notification' in window && Notification.permission === 'granted') inscreverPush();
       carregarConversas();
       setInterval(carregarConversas, 5000); // atualiza a lista a cada 5s
     })
