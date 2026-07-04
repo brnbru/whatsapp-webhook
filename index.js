@@ -491,10 +491,11 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
       SELECT c.numero, c.phone_number_id, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao,
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
+             m.de AS ultimo_remetente,
              (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero AND phone_number_id = c.phone_number_id) AS total_mensagens
       FROM contatos c
       LEFT JOIN LATERAL (
-        SELECT texto, hora FROM mensagens
+        SELECT texto, hora, de FROM mensagens
         WHERE numero = c.numero AND phone_number_id = c.phone_number_id
         ORDER BY hora DESC
         LIMIT 1
@@ -511,6 +512,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
         nome: row.nome,
         ultimaMensagem: row.ultima_mensagem || '',
         ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
+        ultimoRemetente: row.ultimo_remetente || null,
         totalMensagens,
         finalizado,
         aguardandoMenu: !finalizado && row.aguardando_menu,
@@ -604,12 +606,61 @@ app.get('/inbox', (req, res) => {
   res.send(PAGINA_INBOX);
 });
 
+// ==========================================
+// Arquivos do PWA — permitem "instalar" a inbox como um app no celular
+// (Adicionar à tela inicial), com ícone e abrindo em tela cheia.
+// ==========================================
+app.get('/manifest.json', (req, res) => {
+  res.json({
+    name: 'Inbox WhatsApp',
+    short_name: 'Inbox',
+    start_url: '/inbox',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#075E54',
+    theme_color: '#075E54',
+    icons: [
+      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+    ],
+  });
+});
+
+// Ícone simples (balão de conversa verde) usado no manifest e na tela inicial
+app.get('/icon.svg', (req, res) => {
+  res.type('image/svg+xml').send(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="96" fill="#075E54"/>
+      <path fill="#25D366" d="M256 96c-88.4 0-160 65.4-160 146 0 45 22.9 85.3 59 111.8L140 416l72.8-33.7c13.9 3 28.5 4.6 43.2 4.6 88.4 0 160-65.4 160-146S344.4 96 256 96z"/>
+      <circle cx="196" cy="238" r="20" fill="#075E54"/>
+      <circle cx="256" cy="238" r="20" fill="#075E54"/>
+      <circle cx="316" cy="238" r="20" fill="#075E54"/>
+    </svg>
+  `);
+});
+
+// Service worker mínimo — só existe pra satisfazer o requisito do navegador
+// de "isso pode ser instalado como app". Não faz cache de nada.
+app.get('/sw.js', (req, res) => {
+  res.type('application/javascript').send(`
+    self.addEventListener('install', () => self.skipWaiting());
+    self.addEventListener('activate', () => self.clients.claim());
+    self.addEventListener('fetch', () => {}); // sem cache offline por enquanto
+  `);
+});
+
 const PAGINA_INBOX = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <title>Inbox - DesejoChic</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="theme-color" content="#075E54">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Inbox">
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f0f2f5; }
@@ -622,6 +673,9 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .sidebar h2 { padding: 16px; margin: 0; background: #075E54; color: white; font-size: 18px; }
   .seletor-portal { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
   .seletor-portal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; background: #f7f7f7; }
+  .btn-notificacoes { margin: 0 12px 10px 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cfe9d8; background: #f0fdf4; color: #075E54; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
+  .btn-notificacoes:hover { background: #e3fbe9; }
+  .btn-notificacoes.ativado { display: none; }
   .abas-status { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
   .aba-status { flex: 1; text-align: center; padding: 7px 4px; border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; background: #f0f2f5; color: #667781; white-space: nowrap; }
   .aba-status.ativa { background: #075E54; color: white; }
@@ -667,6 +721,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
           <option value="todos">Todos os números</option>
         </select>
       </div>
+      <button id="btnNotificacoes" class="btn-notificacoes" onclick="pedirPermissaoNotificacao()">🔔 Ativar notificações</button>
       <div class="abas-status">
         <div class="aba-status ativa" data-aba="entrada" onclick="mudarAba('entrada')">Entrada <span id="contagemEntrada"></span></div>
         <div class="aba-status" data-aba="esperando" onclick="mudarAba('esperando')">Esperando <span id="contagemEsperando"></span></div>
@@ -703,6 +758,77 @@ let numeroAtivo = null;
 let phoneNumberIdAtivo = null;
 let ultimaLista = [];
 let abaAtiva = 'entrada';
+let primeiroCarregamento = true;
+const ultimaHoraConhecida = new Map(); // "phoneNumberId|numero" -> ultimaHora já vista
+
+// Registra o service worker (necessário pra poder "instalar" a inbox como app)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// Toca um "ding" curto usando Web Audio (não depende de nenhum arquivo de som)
+function tocarSomNotificacao() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1320].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.3);
+    });
+  } catch (e) { /* navegador não suporta, ignora */ }
+}
+
+function atualizarBotaoNotificacao() {
+  const btn = document.getElementById('btnNotificacoes');
+  if (!('Notification' in window)) {
+    btn.style.display = 'none';
+    return;
+  }
+  btn.classList.toggle('ativado', Notification.permission === 'granted');
+}
+
+function pedirPermissaoNotificacao() {
+  if (!('Notification' in window)) {
+    alert('Seu navegador não suporta notificações.');
+    return;
+  }
+  Notification.requestPermission().then(() => atualizarBotaoNotificacao());
+}
+
+// Compara a lista nova com a última vista e toca som / notifica quando um
+// CLIENTE (não você) manda mensagem nova numa conversa
+function checarMensagensNovas(lista) {
+  let temMensagemNova = false;
+
+  lista.forEach(c => {
+    const chave = c.phoneNumberId + '|' + c.numero;
+    const horaAnterior = ultimaHoraConhecida.get(chave);
+    const ehNova = horaAnterior !== undefined && c.ultimaHora > horaAnterior;
+
+    if (!primeiroCarregamento && ehNova && c.ultimoRemetente === 'cliente') {
+      temMensagemNova = true;
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const notif = new Notification(c.nome + ' (' + (NOMES_LOJAS[c.portal] || c.portal) + ')', {
+          body: c.ultimaMensagem,
+          icon: '/icon.svg',
+        });
+        notif.onclick = () => { window.focus(); };
+      }
+    }
+
+    ultimaHoraConhecida.set(chave, c.ultimaHora);
+  });
+
+  if (temMensagemNova) tocarSomNotificacao();
+  primeiroCarregamento = false;
+}
+
 
 function entrar() {
   senha = document.getElementById('senhaInput').value;
@@ -714,6 +840,7 @@ function entrar() {
       }
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
+      atualizarBotaoNotificacao();
       carregarConversas();
       setInterval(carregarConversas, 5000); // atualiza a lista a cada 5s
     })
@@ -735,6 +862,7 @@ function carregarConversas() {
     .then(r => r.json())
     .then(lista => {
       ultimaLista = lista;
+      checarMensagensNovas(lista);
       atualizarSeletorPortal();
       renderizarLista();
       if (numeroAtivo) atualizarMensagensSeAberta();
