@@ -1024,7 +1024,12 @@ const EMOJIS_COMUNS = ['😀','😂','😊','😍','👍','🙏','❤️','🎉'
 function alternarPainelEmoji() {
   const painel = document.getElementById('painelEmoji');
   if (!painel.classList.contains('aberto') && painel.innerHTML === '') {
-    painel.innerHTML = EMOJIS_COMUNS.map(e => '<span onclick="inserirEmoji(\'' + e + '\')">' + e + '</span>').join('');
+    EMOJIS_COMUNS.forEach(e => {
+      const span = document.createElement('span');
+      span.textContent = e;
+      span.onclick = () => inserirEmoji(e);
+      painel.appendChild(span);
+    });
   }
   painel.classList.toggle('aberto');
 }
