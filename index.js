@@ -21,35 +21,67 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
 const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
 
 // ==========================================
-// TEXTOS DAS MENSAGENS — é só editar aqui embaixo pra mudar o que o bot fala.
-// Depois de editar, salva o arquivo, sobe pro GitHub e o Render atualiza sozinho.
+// CONFIGURAÇÃO POR LOJA/NÚMERO — é só editar aqui embaixo pra mudar o que
+// cada número do WhatsApp fala. Depois de editar, salva o arquivo, sobe pro
+// GitHub e o Render atualiza sozinho.
+//
+// A CHAVE de cada bloco é o número de telefone "de exibição", do jeito que
+// aparece no seletor de portal da inbox (só números, sem "+", espaço ou
+// traço — ex: "5511912855054"). Pra descobrir o número certo de cada loja:
+// abra /inbox, veja o seletor "Todos os números" no topo da lista, e copie
+// o valor exatamente como aparece lá.
+//
+// Se uma mensagem chegar de um número que não está aqui embaixo, o sistema
+// usa a configuração marcada como PADRÃO logo abaixo.
 // ==========================================
+const CONFIG_LOJAS = {
+  // ---- DesejoChic -----------------------------------------------------
+  // ATENÇÃO: confirme esse número no seletor de portal da inbox (pode não
+  // ser exatamente esse — ajuste se necessário)
+  '555199171251': {
+    nomeEmpresa: 'DesejoChic',
+    mensagens: {
+      boasVindas: `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
 
-// Mensagem de boas-vindas (a primeira coisa que o cliente recebe)
-const MENSAGEM_BOAS_VINDAS = `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
-
-Atendimento: segunda à sexta, das 10h às 17h.`;
-
-// Texto que acompanha os botões do menu
-const MENSAGEM_MENU = 'Como podemos te ajudar hoje?';
-
-// Resposta quando o cliente clica em "Vendas"
-const MENSAGEM_VENDAS = 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h*';
-
-// Resposta quando o cliente clica em "Pós-venda"
-const MENSAGEM_POS_VENDA = `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
+Atendimento: segunda à sexta, das 10h às 17h.`,
+      menu: 'Como podemos te ajudar hoje?',
+      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h*',
+      posVenda: `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
 
 Ou preencha o formulário abaixo:
-https://www.desejochic.com.br/suporte-ao-cliente/`;
+https://www.desejochic.com.br/suporte-ao-cliente/`,
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
+      naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
+      jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+  },
 
-// Resposta quando o cliente clica em "Encerrar atendimento"
-const MENSAGEM_ENCERRAMENTO = 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊';
+  // ---- MultiPrazer ------------------------------------------------------
+  '5511912855054': {
+    nomeEmpresa: 'MultiPrazer',
+    mensagens: {
+      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.',
+      menu: 'Como podemos te ajudar hoje?',
+      vendas: 'Show! Me conta o que você está procurando que já te ajudo por aqui. 😊',
+      posVenda: `Para pós-venda (trocas, devoluções ou problemas com pedido), entre em contato pelo nosso e-mail de suporte.
 
-// Resposta quando o cliente escreve texto em vez de clicar em um botão do menu
-const MENSAGEM_NAO_ENTENDI = 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂';
+(edite este texto com o e-mail/formulário certo da MultiPrazer)`,
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 💚',
+      naoEntendi: 'Não entendi, pode clicar em um dos botões acima pra eu te ajudar melhor. 🙂',
+      jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+  },
+};
 
-// Resposta quando o cliente tenta clicar em outro botão depois de já ter escolhido um
-const MENSAGEM_JA_ESCOLHEU = 'Você já selecionou uma opção nesta conversa. 😊';
+// Configuração usada quando a mensagem vem de um número que não está
+// cadastrado ali em cima (troque a chave se quiser apontar pra outra loja)
+const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
+
+// Busca a configuração (mensagens, nome da empresa) da loja dona do número
+// que recebeu a mensagem. Cai na padrão se o número não estiver cadastrado.
+function pegarConfigLoja(numeroExibicao) {
+  return CONFIG_LOJAS[numeroExibicao] || CONFIG_LOJA_PADRAO;
+}
 
 // Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
@@ -125,7 +157,7 @@ async function salvarMensagem(numero, de, texto) {
 // dos seus números de WhatsApp essa conversa está passando
 async function pegarEstadoContato(numero) {
   const r = await pool.query(
-    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, phone_number_id FROM contatos WHERE numero = $1`,
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, phone_number_id, numero_empresa_exibicao FROM contatos WHERE numero = $1`,
     [numero]
   );
   if (!r.rows[0]) return null;
@@ -134,6 +166,7 @@ async function pegarEstadoContato(numero) {
     aguardandoMenu: r.rows[0].aguardando_menu,
     opcaoEscolhida: r.rows[0].opcao_escolhida,
     phoneNumberId: r.rows[0].phone_number_id,
+    numeroEmpresaExibicao: r.rows[0].numero_empresa_exibicao,
   };
 }
 
@@ -182,7 +215,7 @@ app.post('/webhook', async (req, res) => {
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
     // Qual dos SEUS números de WhatsApp recebeu essa mensagem (importante
-    // quando você tem mais de um número cadastrado no mesmo app da Meta)
+    // quando você tem mais de um número/loja cadastrado no mesmo app da Meta)
     const phoneNumberId = value?.metadata?.phone_number_id;
     const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
 
@@ -191,6 +224,9 @@ app.post('/webhook', async (req, res) => {
     // Usa o número que recebeu a mensagem agora; se por algum motivo não vier
     // (não deveria acontecer), cai pro que já estava salvo, e por último pro .env
     const numeroEmpresa = phoneNumberId || estado?.phoneNumberId || PHONE_NUMBER_ID;
+    // Qual loja é essa (DesejoChic, MultiPrazer, etc.) e quais mensagens ela usa
+    const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
+    const msg = configLoja.mensagens;
 
     // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
@@ -202,15 +238,15 @@ app.post('/webhook', async (req, res) => {
       // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
       // (evita que ele clique em vários botões diferentes na mesma conversa)
       if (estado?.opcaoEscolhida) {
-        await enviarMensagem(numeroCliente, MENSAGEM_JA_ESCOLHEU, numeroEmpresa);
-        await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_JA_ESCOLHEU);
-        await enviarMenu(numeroCliente, numeroEmpresa);
+        await enviarMensagem(numeroCliente, msg.jaEscolheu, numeroEmpresa);
+        await salvarMensagem(numeroCliente, 'empresa', msg.jaEscolheu);
+        await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
         return;
       }
 
       await atualizarUltimoContato(numeroCliente, Date.now());
       await definirEstadoMenu(numeroCliente, false, botaoId);
-      await tratarBotaoClicado(numeroCliente, botaoId, numeroEmpresa);
+      await tratarBotaoClicado(numeroCliente, botaoId, numeroEmpresa, configLoja);
       return;
     }
 
@@ -221,9 +257,9 @@ app.post('/webhook', async (req, res) => {
     // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
       await atualizarUltimoContato(numeroCliente, Date.now());
-      await enviarMensagem(numeroCliente, MENSAGEM_NAO_ENTENDI, numeroEmpresa);
-      await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_NAO_ENTENDI);
-      await enviarMenu(numeroCliente, numeroEmpresa);
+      await enviarMensagem(numeroCliente, msg.naoEntendi, numeroEmpresa);
+      await salvarMensagem(numeroCliente, 'empresa', msg.naoEntendi);
+      await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
       return;
     }
 
@@ -233,9 +269,9 @@ app.post('/webhook', async (req, res) => {
     await atualizarUltimoContato(numeroCliente, agora);
 
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
-      await enviarMensagem(numeroCliente, MENSAGEM_BOAS_VINDAS, numeroEmpresa);
-      await salvarMensagem(numeroCliente, 'empresa', MENSAGEM_BOAS_VINDAS);
-      await enviarMenu(numeroCliente, numeroEmpresa);
+      await enviarMensagem(numeroCliente, msg.boasVindas, numeroEmpresa);
+      await salvarMensagem(numeroCliente, 'empresa', msg.boasVindas);
+      await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
     }
   } catch (erro) {
     console.error('Erro ao processar mensagem:', erro);
@@ -244,8 +280,8 @@ app.post('/webhook', async (req, res) => {
 
 // Envia o menu de botões (Vendas / Pós-venda / Encerrar) e marca que está
 // esperando o cliente escolher uma opção
-async function enviarMenu(numero, numeroEmpresa) {
-  await enviarBotoes(numero, MENSAGEM_MENU, [
+async function enviarMenu(numero, numeroEmpresa, configLoja) {
+  await enviarBotoes(numero, configLoja.mensagens.menu, [
     { id: 'vendas', titulo: 'Vendas' },
     { id: 'pos_venda', titulo: 'Pós-venda' },
     { id: 'encerrar', titulo: 'Encerrar atendimento' },
@@ -255,23 +291,24 @@ async function enviarMenu(numero, numeroEmpresa) {
 }
 
 // Decide o que responder quando o cliente clica em um botão do menu
-async function tratarBotaoClicado(numero, botaoId, numeroEmpresa) {
+async function tratarBotaoClicado(numero, botaoId, numeroEmpresa, configLoja) {
+  const msg = configLoja.mensagens;
   let resposta;
 
   switch (botaoId) {
     case 'vendas':
-      resposta = MENSAGEM_VENDAS;
+      resposta = msg.vendas;
       break;
     case 'pos_venda':
-      resposta = MENSAGEM_POS_VENDA;
+      resposta = msg.posVenda;
       break;
     case 'encerrar':
-      resposta = MENSAGEM_ENCERRAMENTO;
+      resposta = msg.encerramento;
       // Reseta o controle de 24h: se o cliente escrever de novo, é tratado como conversa nova
       await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
       break;
     default:
-      resposta = MENSAGEM_NAO_ENTENDI;
+      resposta = msg.naoEntendi;
   }
 
   await enviarMensagem(numero, resposta, numeroEmpresa);
@@ -580,7 +617,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 <div id="app">
   <div class="container">
     <div class="sidebar">
-      <h2>Conversas - DesejoChic</h2>
+      <h2>Conversas - <span id="nomeLojaAtual">Todos os números</span></h2>
       <div class="seletor-portal">
         <select id="seletorPortal" onchange="renderizarLista()">
           <option value="todos">Todos os números</option>
@@ -611,6 +648,12 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 </div>
 
 <script>
+// Mapa número -> nome da loja, gerado automaticamente a partir da CONFIG_LOJAS
+// lá no topo do arquivo (é só editar lá que aparece atualizado aqui também)
+const NOMES_LOJAS = ${JSON.stringify(
+  Object.fromEntries(Object.entries(CONFIG_LOJAS).map(([numero, cfg]) => [numero, cfg.nomeEmpresa]))
+)};
+
 let senha = '';
 let numeroAtivo = null;
 let ultimaLista = [];
@@ -661,7 +704,7 @@ function atualizarSeletorPortal() {
   const portais = [...new Set(ultimaLista.map(c => c.portal))].sort();
 
   select.innerHTML = '<option value="todos">Todos os números</option>' +
-    portais.map(p => '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>').join('');
+    portais.map(p => '<option value="' + escapeHtml(p) + '">' + escapeHtml(NOMES_LOJAS[p] || p) + '</option>').join('');
 
   if ([...select.options].some(o => o.value === selecionadoAntes)) {
     select.value = selecionadoAntes;
@@ -673,6 +716,10 @@ function renderizarLista() {
   const listaDoPortal = portalSelecionado === 'todos'
     ? ultimaLista
     : ultimaLista.filter(c => c.portal === portalSelecionado);
+
+  document.getElementById('nomeLojaAtual').textContent = portalSelecionado === 'todos'
+    ? 'Todos os números'
+    : (NOMES_LOJAS[portalSelecionado] || portalSelecionado);
 
   const entrada = listaDoPortal.filter(c => !c.finalizado && !c.aguardandoMenu);
   const esperando = listaDoPortal.filter(c => !c.finalizado && c.aguardandoMenu);
@@ -699,7 +746,7 @@ function renderizarLista() {
     div.onclick = () => abrirConversa(c.numero, c.nome);
     div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div>' +
       '<div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>' +
-      (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(c.portal) + '</div>' : '');
+      (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(NOMES_LOJAS[c.portal] || c.portal) + '</div>' : '');
     container.appendChild(div);
   });
 }
