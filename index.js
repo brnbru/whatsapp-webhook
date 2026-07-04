@@ -71,6 +71,25 @@ https://www.desejochic.com.br/suporte-ao-cliente/`,
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
     },
   },
+
+  // ---- LojaSatisfyer ------------------------------------------------------
+  // ATENÇÃO: número ainda não verificado — confirme essa chave no seletor de
+  // portal da inbox assim que a Meta aprovar o número (baseado no print, deve
+  // ser este, mas pode precisar de ajuste)
+  '5511922197120': {
+    nomeEmpresa: 'LojaSatisfyer',
+    mensagens: {
+      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
+      menu: 'Como podemos te ajudar hoje?',
+      vendas: 'Show! Me conta o que você está procurando que já te ajudo por aqui. 😊',
+      posVenda: `Para pós-venda (trocas, devoluções ou problemas com pedido), entre em contato pelo nosso e-mail de suporte.
+
+(edite este texto com o e-mail/formulário certo da LojaSatisfyer)`,
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
+      naoEntendi: 'Não entendi, pode clicar em um dos botões acima pra eu te ajudar melhor. 🙂',
+      jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+  },
 };
 
 // Configuração usada quando a mensagem vem de um número que não está
