@@ -102,7 +102,7 @@ const pool = new Pool({
 async function iniciarBanco() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contatos (
-      numero TEXT PRIMARY KEY,
+      numero TEXT NOT NULL,
       nome TEXT,
       ultimo_contato BIGINT
     );
@@ -117,6 +117,19 @@ async function iniciarBanco() {
   // Número de telefone "de verdade" (ex: 5511912855054), só pra exibir na inbox
   // e deixar fácil identificar qual portal/número atendeu cada cliente
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS numero_empresa_exibicao TEXT;`);
+
+  // ---- MIGRAÇÃO IMPORTANTE ----
+  // Antes, cada cliente só podia ter UMA conversa no sistema todo (a chave era
+  // só o número do cliente). Isso fazia o mesmo cliente falando com números
+  // diferentes (DesejoChic e MultiPrazer) virar uma única conversa bagunçada.
+  // Agora a identidade de uma conversa é CLIENTE + NÚMERO DA EMPRESA.
+  await pool.query(`ALTER TABLE contatos DROP CONSTRAINT IF EXISTS contatos_pkey;`);
+  // Linhas antigas (de antes dessa coluna existir) não têm phone_number_id
+  // preenchido — usa o número padrão do .env pra elas não ficarem "órfãs"
+  await pool.query(`UPDATE contatos SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
+  await pool.query(`ALTER TABLE contatos ALTER COLUMN phone_number_id SET NOT NULL;`);
+  await pool.query(`ALTER TABLE contatos ADD PRIMARY KEY (numero, phone_number_id);`);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mensagens (
       id SERIAL PRIMARY KEY,
@@ -126,59 +139,70 @@ async function iniciarBanco() {
       hora BIGINT NOT NULL
     );
   `);
+  // Mensagens também precisam saber de qual conversa (cliente + empresa) elas são
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
+  await pool.query(`UPDATE mensagens SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
   await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero);
+    CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
   console.log('Banco de dados pronto.');
 }
 
-// Garante que o contato existe, atualiza o nome e o número da empresa que recebeu a mensagem
+// Garante que o contato existe (por cliente + número da empresa), atualiza o
+// nome e o número de exibição da empresa
 async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibicao) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
-    `INSERT INTO contatos (numero, nome, ultimo_contato, phone_number_id, numero_empresa_exibicao)
-     VALUES ($1, $2, 0, $3, $4)
-     ON CONFLICT (numero) DO UPDATE SET
-       nome = COALESCE($2, contatos.nome),
-       phone_number_id = COALESCE($3, contatos.phone_number_id),
+    `INSERT INTO contatos (numero, phone_number_id, nome, ultimo_contato, numero_empresa_exibicao)
+     VALUES ($1, $2, $3, 0, $4)
+     ON CONFLICT (numero, phone_number_id) DO UPDATE SET
+       nome = COALESCE($3, contatos.nome),
        numero_empresa_exibicao = COALESCE($4, contatos.numero_empresa_exibicao)`,
-    [numero, nome || numero, phoneNumberId || null, numeroEmpresaExibicao || null]
+    [numero, idEmpresa, nome || numero, numeroEmpresaExibicao || null]
   );
 }
 
-async function salvarMensagem(numero, de, texto) {
+async function salvarMensagem(numero, phoneNumberId, de, texto) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
-    `INSERT INTO mensagens (numero, de, texto, hora) VALUES ($1, $2, $3, $4)`,
-    [numero, de, texto, Date.now()]
+    `INSERT INTO mensagens (numero, phone_number_id, de, texto, hora) VALUES ($1, $2, $3, $4, $5)`,
+    [numero, idEmpresa, de, texto, Date.now()]
   );
 }
 
-// Busca o estado atual de um contato: quando foi o último contato, se o menu
-// de botões está esperando resposta, qual opção já foi escolhida, e por qual
-// dos seus números de WhatsApp essa conversa está passando
-async function pegarEstadoContato(numero) {
+// Busca o estado atual de uma conversa (cliente + número da empresa): quando
+// foi o último contato, se o menu está esperando resposta, qual opção já foi
+// escolhida, e o número de exibição da empresa
+async function pegarEstadoContato(numero, phoneNumberId) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
-    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, phone_number_id, numero_empresa_exibicao FROM contatos WHERE numero = $1`,
-    [numero]
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, numero_empresa_exibicao
+     FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
+    [numero, idEmpresa]
   );
   if (!r.rows[0]) return null;
   return {
     ultimoContato: Number(r.rows[0].ultimo_contato),
     aguardandoMenu: r.rows[0].aguardando_menu,
     opcaoEscolhida: r.rows[0].opcao_escolhida,
-    phoneNumberId: r.rows[0].phone_number_id,
     numeroEmpresaExibicao: r.rows[0].numero_empresa_exibicao,
   };
 }
 
-async function atualizarUltimoContato(numero, timestamp) {
-  await pool.query(`UPDATE contatos SET ultimo_contato = $1 WHERE numero = $2`, [timestamp, numero]);
+async function atualizarUltimoContato(numero, phoneNumberId, timestamp) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  await pool.query(
+    `UPDATE contatos SET ultimo_contato = $1 WHERE numero = $2 AND phone_number_id = $3`,
+    [timestamp, numero, idEmpresa]
+  );
 }
 
-// Atualiza o estado do menu de botões para um contato
-async function definirEstadoMenu(numero, aguardandoMenu, opcaoEscolhida) {
+// Atualiza o estado do menu de botões para uma conversa
+async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEscolhida) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
-    `UPDATE contatos SET aguardando_menu = $1, opcao_escolhida = $2 WHERE numero = $3`,
-    [aguardandoMenu, opcaoEscolhida, numero]
+    `UPDATE contatos SET aguardando_menu = $1, opcao_escolhida = $2 WHERE numero = $3 AND phone_number_id = $4`,
+    [aguardandoMenu, opcaoEscolhida, numero, idEmpresa]
   );
 }
 
@@ -214,16 +238,15 @@ app.post('/webhook', async (req, res) => {
 
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
-    // Qual dos SEUS números de WhatsApp recebeu essa mensagem (importante
-    // quando você tem mais de um número/loja cadastrado no mesmo app da Meta)
-    const phoneNumberId = value?.metadata?.phone_number_id;
+    // Qual dos SEUS números de WhatsApp recebeu essa mensagem — isso agora faz
+    // parte da IDENTIDADE da conversa (o mesmo cliente pode ter uma conversa
+    // separada com cada um dos seus números/lojas)
+    const phoneNumberId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
     const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
 
     await garantirContato(numeroCliente, nomeCliente, phoneNumberId, numeroEmpresaExibicao);
-    const estado = await pegarEstadoContato(numeroCliente);
-    // Usa o número que recebeu a mensagem agora; se por algum motivo não vier
-    // (não deveria acontecer), cai pro que já estava salvo, e por último pro .env
-    const numeroEmpresa = phoneNumberId || estado?.phoneNumberId || PHONE_NUMBER_ID;
+    const estado = await pegarEstadoContato(numeroCliente, phoneNumberId);
+    const numeroEmpresa = phoneNumberId;
     // Qual loja é essa (DesejoChic, MultiPrazer, etc.) e quais mensagens ela usa
     const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
     const msg = configLoja.mensagens;
@@ -233,32 +256,32 @@ app.post('/webhook', async (req, res) => {
       const botaoId = mensagem.interactive.button_reply.id;
       const botaoTitulo = mensagem.interactive.button_reply.title;
 
-      await salvarMensagem(numeroCliente, 'cliente', `Selecionou: ${botaoTitulo}`);
+      await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${botaoTitulo}`);
 
       // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
       // (evita que ele clique em vários botões diferentes na mesma conversa)
       if (estado?.opcaoEscolhida) {
         await enviarMensagem(numeroCliente, msg.jaEscolheu, numeroEmpresa);
-        await salvarMensagem(numeroCliente, 'empresa', msg.jaEscolheu);
+        await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', msg.jaEscolheu);
         await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
         return;
       }
 
-      await atualizarUltimoContato(numeroCliente, Date.now());
-      await definirEstadoMenu(numeroCliente, false, botaoId);
-      await tratarBotaoClicado(numeroCliente, botaoId, numeroEmpresa, configLoja);
+      await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
+      await definirEstadoMenu(numeroCliente, phoneNumberId, false, botaoId);
+      await tratarBotaoClicado(numeroCliente, phoneNumberId, botaoId, numeroEmpresa, configLoja);
       return;
     }
 
     // ---- Mensagem de texto normal ----
     const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
-    await salvarMensagem(numeroCliente, 'cliente', textoRecebido);
+    await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido);
 
     // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
-      await atualizarUltimoContato(numeroCliente, Date.now());
+      await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
       await enviarMensagem(numeroCliente, msg.naoEntendi, numeroEmpresa);
-      await salvarMensagem(numeroCliente, 'empresa', msg.naoEntendi);
+      await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', msg.naoEntendi);
       await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
       return;
     }
@@ -266,11 +289,11 @@ app.post('/webhook', async (req, res) => {
     // Lógica da saudação automática
     const agora = Date.now();
     const horasDesdeUltimoContato = estado?.ultimoContato ? (agora - estado.ultimoContato) / (1000 * 60 * 60) : Infinity;
-    await atualizarUltimoContato(numeroCliente, agora);
+    await atualizarUltimoContato(numeroCliente, phoneNumberId, agora);
 
     if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
       await enviarMensagem(numeroCliente, msg.boasVindas, numeroEmpresa);
-      await salvarMensagem(numeroCliente, 'empresa', msg.boasVindas);
+      await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', msg.boasVindas);
       await enviarMenu(numeroCliente, numeroEmpresa, configLoja);
     }
   } catch (erro) {
@@ -286,12 +309,12 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
     { id: 'pos_venda', titulo: 'Pós-venda' },
     { id: 'encerrar', titulo: 'Encerrar atendimento' },
   ], numeroEmpresa);
-  await salvarMensagem(numero, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
-  await definirEstadoMenu(numero, true, null);
+  await salvarMensagem(numero, numeroEmpresa, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
+  await definirEstadoMenu(numero, numeroEmpresa, true, null);
 }
 
 // Decide o que responder quando o cliente clica em um botão do menu
-async function tratarBotaoClicado(numero, botaoId, numeroEmpresa, configLoja) {
+async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa, configLoja) {
   const msg = configLoja.mensagens;
   let resposta;
 
@@ -305,14 +328,14 @@ async function tratarBotaoClicado(numero, botaoId, numeroEmpresa, configLoja) {
     case 'encerrar':
       resposta = msg.encerramento;
       // Reseta o controle de 24h: se o cliente escrever de novo, é tratado como conversa nova
-      await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1`, [numero]);
+      await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numero, phoneNumberId]);
       break;
     default:
       resposta = msg.naoEntendi;
   }
 
   await enviarMensagem(numero, resposta, numeroEmpresa);
-  await salvarMensagem(numero, 'empresa', resposta);
+  await salvarMensagem(numero, phoneNumberId, 'empresa', resposta);
 }
 
 // ==========================================
@@ -446,14 +469,14 @@ setInterval(() => {
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
-      SELECT c.numero, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao,
+      SELECT c.numero, c.phone_number_id, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao,
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
-             (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero) AS total_mensagens
+             (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero AND phone_number_id = c.phone_number_id) AS total_mensagens
       FROM contatos c
       LEFT JOIN LATERAL (
         SELECT texto, hora FROM mensagens
-        WHERE numero = c.numero
+        WHERE numero = c.numero AND phone_number_id = c.phone_number_id
         ORDER BY hora DESC
         LIMIT 1
       ) m ON true
@@ -465,6 +488,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
       const finalizado = Number(row.ultimo_contato) === 0 && totalMensagens > 0;
       return {
         numero: row.numero,
+        phoneNumberId: row.phone_number_id,
         nome: row.nome,
         ultimaMensagem: row.ultima_mensagem || '',
         ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
@@ -482,18 +506,21 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
   }
 });
 
-// Mostra o histórico de uma conversa específica
-app.get('/api/conversas/:numero', checarSenha, async (req, res) => {
+// Mostra o histórico de uma conversa específica (cliente + número da empresa)
+app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) => {
   try {
-    const numero = req.params.numero;
-    const contato = await pool.query(`SELECT nome, ultimo_contato FROM contatos WHERE numero = $1`, [numero]);
+    const { numero, phoneNumberId } = req.params;
+    const contato = await pool.query(
+      `SELECT nome, ultimo_contato FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
+      [numero, phoneNumberId]
+    );
     if (contato.rows.length === 0) {
       return res.status(404).json({ erro: 'Conversa não encontrada' });
     }
 
     const msgs = await pool.query(
-      `SELECT de, texto, hora FROM mensagens WHERE numero = $1 ORDER BY hora ASC`,
-      [numero]
+      `SELECT de, texto, hora FROM mensagens WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
+      [numero, phoneNumberId]
     );
 
     res.json({
@@ -509,22 +536,19 @@ app.get('/api/conversas/:numero', checarSenha, async (req, res) => {
   }
 });
 
-// Envia uma resposta manual para um número
+// Envia uma resposta manual para uma conversa (cliente + número da empresa)
 app.post('/api/enviar', checarSenha, async (req, res) => {
-  const { numero, texto } = req.body;
+  const { numero, phoneNumberId, texto } = req.body;
   if (!numero || !texto) {
     return res.status(400).json({ erro: 'Preencha número e texto' });
   }
 
-  try {
-    // Descobre por qual dos seus números essa conversa está passando,
-    // pra responder pelo número certo (importante com mais de um número cadastrado)
-    const estado = await pegarEstadoContato(numero);
-    const numeroEmpresa = estado?.phoneNumberId || PHONE_NUMBER_ID;
+  const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
 
+  try {
     await enviarMensagem(numero, texto, numeroEmpresa);
-    await garantirContato(numero);
-    await salvarMensagem(numero, 'empresa', texto);
+    await garantirContato(numero, null, numeroEmpresa, null);
+    await salvarMensagem(numero, numeroEmpresa, 'empresa', texto);
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mensagem manual:', erro);
@@ -532,16 +556,17 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   }
 });
 
-// Finaliza o atendimento de um número: reseta o "último contato" pra que,
+// Finaliza o atendimento de uma conversa: reseta o "último contato" pra que,
 // se o cliente escrever de novo, o sistema trate como conversa nova e
 // mande a saudação automática outra vez. O histórico de mensagens é mantido.
-app.post('/api/conversas/:numero/finalizar', checarSenha, async (req, res) => {
-  const numero = req.params.numero;
+app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
 
   try {
     const r = await pool.query(
-      `UPDATE contatos SET ultimo_contato = 0, aguardando_menu = false, opcao_escolhida = NULL WHERE numero = $1`,
-      [numero]
+      `UPDATE contatos SET ultimo_contato = 0, aguardando_menu = false, opcao_escolhida = NULL
+       WHERE numero = $1 AND phone_number_id = $2`,
+      [numero, phoneNumberId]
     );
     if (r.rowCount === 0) {
       return res.status(404).json({ erro: 'Conversa não encontrada' });
@@ -656,6 +681,7 @@ const NOMES_LOJAS = ${JSON.stringify(
 
 let senha = '';
 let numeroAtivo = null;
+let phoneNumberIdAtivo = null;
 let ultimaLista = [];
 let abaAtiva = 'entrada';
 
@@ -742,8 +768,9 @@ function renderizarLista() {
 
   listaFiltrada.forEach(c => {
     const div = document.createElement('div');
-    div.className = 'conversa-item' + (c.numero === numeroAtivo ? ' ativa' : '');
-    div.onclick = () => abrirConversa(c.numero, c.nome);
+    const estaAtiva = c.numero === numeroAtivo && c.phoneNumberId === phoneNumberIdAtivo;
+    div.className = 'conversa-item' + (estaAtiva ? ' ativa' : '');
+    div.onclick = () => abrirConversa(c.numero, c.phoneNumberId, c.nome);
     div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div>' +
       '<div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>' +
       (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(NOMES_LOJAS[c.portal] || c.portal) + '</div>' : '');
@@ -751,8 +778,9 @@ function renderizarLista() {
   });
 }
 
-function abrirConversa(numero, nome) {
+function abrirConversa(numero, phoneNumberId, nome) {
   numeroAtivo = numero;
+  phoneNumberIdAtivo = phoneNumberId;
   document.getElementById('chatVazio').style.display = 'none';
   document.getElementById('chatAberto').style.display = 'flex';
   document.getElementById('chatNome').textContent = nome + ' (' + numero + ')';
@@ -761,8 +789,8 @@ function abrirConversa(numero, nome) {
 }
 
 function atualizarMensagensSeAberta() {
-  if (!numeroAtivo) return;
-  fetch('/api/conversas/' + numeroAtivo, { headers: { 'x-admin-password': senha } })
+  if (!numeroAtivo || !phoneNumberIdAtivo) return;
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), { headers: { 'x-admin-password': senha } })
     .then(r => r.json())
     .then(dados => {
       const area = document.getElementById('mensagensArea');
@@ -787,12 +815,12 @@ function atualizarMensagensSeAberta() {
 function enviarResposta() {
   const input = document.getElementById('textoResposta');
   const texto = input.value.trim();
-  if (!texto || !numeroAtivo) return;
+  if (!texto || !numeroAtivo || !phoneNumberIdAtivo) return;
 
   fetch('/api/enviar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
-    body: JSON.stringify({ numero: numeroAtivo, texto }),
+    body: JSON.stringify({ numero: numeroAtivo, phoneNumberId: phoneNumberIdAtivo, texto }),
   })
     .then(r => r.json())
     .then(() => {
@@ -803,12 +831,12 @@ function enviarResposta() {
 }
 
 function finalizarAtendimento() {
-  if (!numeroAtivo) return;
+  if (!numeroAtivo || !phoneNumberIdAtivo) return;
   if (!confirm('Finalizar este atendimento? Da próxima vez que esse cliente escrever, ele vai receber a mensagem de boas-vindas de novo, como se fosse uma conversa nova.')) {
     return;
   }
 
-  fetch('/api/conversas/' + numeroAtivo + '/finalizar', {
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo) + '/finalizar', {
     method: 'POST',
     headers: { 'x-admin-password': senha },
   })
