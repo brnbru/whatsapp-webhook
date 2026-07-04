@@ -645,6 +645,19 @@ app.get('/sw.js', (req, res) => {
     self.addEventListener('install', () => self.skipWaiting());
     self.addEventListener('activate', () => self.clients.claim());
     self.addEventListener('fetch', () => {}); // sem cache offline por enquanto
+
+    // Ao tocar na notificação, abre (ou foca) a aba da inbox
+    self.addEventListener('notificationclick', (event) => {
+      event.notification.close();
+      event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
+          for (const cliente of lista) {
+            if (cliente.url.includes('/inbox') && 'focus' in cliente) return cliente.focus();
+          }
+          if (self.clients.openWindow) return self.clients.openWindow('/inbox');
+        })
+      );
+    });
   `);
 });
 
@@ -663,13 +676,14 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-title" content="Inbox">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f0f2f5; }
+  html, body { height: 100%; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f0f2f5; overscroll-behavior: none; }
   #login { max-width: 320px; margin: 100px auto; background: white; padding: 24px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
-  #login input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+  #login input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
   #login button { width: 100%; padding: 10px; background: #25D366; color: white; border: none; border-radius: 6px; font-size: 15px; cursor: pointer; }
-  #app { display: none; height: 100vh; }
-  .container { display: flex; height: 100vh; }
-  .sidebar { width: 320px; background: white; border-right: 1px solid #e0e0e0; overflow-y: auto; display: flex; flex-direction: column; }
+  #app { display: none; height: 100vh; height: 100dvh; }
+  .container { display: flex; height: 100vh; height: 100dvh; }
+  .sidebar { width: 320px; background: white; border-right: 1px solid #e0e0e0; overflow-y: auto; display: flex; flex-direction: column; flex-shrink: 0; }
   .sidebar h2 { padding: 16px; margin: 0; background: #075E54; color: white; font-size: 18px; }
   .seletor-portal { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
   .seletor-portal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; background: #f7f7f7; }
@@ -686,21 +700,38 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .conversa-item .nome { font-weight: 600; font-size: 14px; }
   .conversa-item .preview { font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .conversa-item .portal-tag { font-size: 11px; color: #075E54; background: #d9fdd3; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; }
-  .chat { flex: 1; display: flex; flex-direction: column; background: #efeae2; }
-  .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .chat-header .btn-finalizar { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .chat { flex: 1; display: flex; flex-direction: column; background: #efeae2; min-width: 0; height: 100%; }
+  .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .chat-header .nome-cliente { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-header .btn-voltar { display: none; background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 0 4px 0 0; line-height: 1; }
+  .chat-header .btn-finalizar { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
   .chat-header .btn-finalizar:hover { background: #ffffff3a; }
-  .mensagens { flex: 1; overflow-y: auto; padding: 16px; }
+  .mensagens { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
   .msg { max-width: 65%; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
   .msg.cliente { background: white; margin-right: auto; }
   .msg.empresa { background: #d9fdd3; margin-left: auto; }
   .msg .hora { font-size: 11px; color: #999; margin-top: 4px; text-align: right; }
-  .enviar-area { display: flex; padding: 12px; background: #f0f2f5; gap: 8px; }
-  .enviar-area input { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; font-size: 14px; }
-  .enviar-area button { padding: 10px 20px; background: #25D366; color: white; border: none; border-radius: 20px; cursor: pointer; }
+  .enviar-area { display: flex; align-items: center; padding: 10px; background: #f0f2f5; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; }
+  .enviar-area input { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #ccc; font-size: 16px; min-width: 0; }
+  .enviar-area button { padding: 10px 20px; background: #25D366; color: white; border: none; border-radius: 20px; cursor: pointer; flex-shrink: 0; }
+  .btn-emoji { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 2px; flex-shrink: 0; line-height: 1; }
+  .painel-emoji { position: absolute; bottom: 62px; right: 10px; background: white; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); padding: 8px; display: none; grid-template-columns: repeat(6, 1fr); gap: 4px; z-index: 20; }
+  .painel-emoji.aberto { display: grid; }
+  .painel-emoji span { font-size: 22px; cursor: pointer; text-align: center; padding: 4px; border-radius: 6px; }
+  .painel-emoji span:hover { background: #f0f2f5; }
   .vazio { padding: 40px; text-align: center; color: #999; }
   .erro { color: #d32f2f; font-size: 13px; margin-top: 6px; }
   .badge-finalizado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #d9fdd3; color: #075E54; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
+
+  /* ---- Mobile: lista e chat ocupam a tela inteira, um de cada vez ---- */
+  @media (max-width: 768px) {
+    .container { position: relative; overflow: hidden; }
+    .sidebar { width: 100%; position: absolute; inset: 0; z-index: 1; transition: transform 0.2s ease; }
+    .chat { width: 100%; position: absolute; inset: 0; z-index: 2; transform: translateX(100%); transition: transform 0.2s ease; }
+    .container.mostrando-chat .sidebar { transform: translateX(-100%); }
+    .container.mostrando-chat .chat { transform: translateX(0); }
+    .chat-header .btn-voltar { display: block; }
+  }
 </style>
 </head>
 <body>
@@ -731,15 +762,20 @@ const PAGINA_INBOX = `<!DOCTYPE html>
     </div>
     <div class="chat">
       <div id="chatVazio" class="vazio">Selecione uma conversa à esquerda</div>
-      <div id="chatAberto" style="display:none; flex:1; display:flex; flex-direction:column;">
+      <div id="chatAberto" style="display:none; flex:1; display:flex; flex-direction:column; min-height:0;">
         <div class="chat-header">
-          <span id="chatNome"></span>
+          <button class="btn-voltar" onclick="fecharConversaMobile()">‹</button>
+          <span id="chatNome" class="nome-cliente"></span>
           <button class="btn-finalizar" onclick="finalizarAtendimento()">Finalizar atendimento</button>
         </div>
         <div class="mensagens" id="mensagensArea"></div>
-        <div class="enviar-area">
-          <input type="text" id="textoResposta" placeholder="Digite uma mensagem" onkeydown="if(event.key==='Enter') enviarResposta()">
-          <button onclick="enviarResposta()">Enviar</button>
+        <div style="position:relative;">
+          <div class="painel-emoji" id="painelEmoji"></div>
+          <div class="enviar-area">
+            <button class="btn-emoji" onclick="alternarPainelEmoji()">😊</button>
+            <input type="text" id="textoResposta" placeholder="Digite uma mensagem" onkeydown="if(event.key==='Enter') enviarResposta()">
+            <button onclick="enviarResposta()">Enviar</button>
+          </div>
         </div>
       </div>
     </div>
@@ -813,13 +849,7 @@ function checarMensagensNovas(lista) {
 
     if (!primeiroCarregamento && ehNova && c.ultimoRemetente === 'cliente') {
       temMensagemNova = true;
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const notif = new Notification(c.nome + ' (' + (NOMES_LOJAS[c.portal] || c.portal) + ')', {
-          body: c.ultimaMensagem,
-          icon: '/icon.svg',
-        });
-        notif.onclick = () => { window.focus(); };
-      }
+      mostrarNotificacaoBanner(c);
     }
 
     ultimaHoraConhecida.set(chave, c.ultimaHora);
@@ -829,6 +859,29 @@ function checarMensagensNovas(lista) {
   primeiroCarregamento = false;
 }
 
+// Mostra a notificação via service worker — isso é o que dá o visual de
+// "banner" de verdade (com ícone, na central de notificações do celular),
+// em vez de um alerta simples só dentro do navegador
+function mostrarNotificacaoBanner(c) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const titulo = c.nome + ' • ' + (NOMES_LOJAS[c.portal] || c.portal);
+  const opcoes = {
+    body: c.ultimaMensagem,
+    icon: '/icon.svg',
+    badge: '/icon.svg',
+    tag: c.phoneNumberId + '|' + c.numero, // agrupa notificações da mesma conversa
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { numero: c.numero, phoneNumberId: c.phoneNumberId },
+  };
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(reg => reg.showNotification(titulo, opcoes));
+  } else {
+    new Notification(titulo, opcoes);
+  }
+}
 
 function entrar() {
   senha = document.getElementById('senhaInput').value;
@@ -931,8 +984,14 @@ function abrirConversa(numero, phoneNumberId, nome) {
   document.getElementById('chatVazio').style.display = 'none';
   document.getElementById('chatAberto').style.display = 'flex';
   document.getElementById('chatNome').textContent = nome + ' (' + numero + ')';
+  document.querySelector('.container').classList.add('mostrando-chat'); // mobile: mostra a tela do chat
   carregarConversas();
   atualizarMensagensSeAberta();
+}
+
+// Mobile: volta pra lista de conversas sem perder a conversa selecionada
+function fecharConversaMobile() {
+  document.querySelector('.container').classList.remove('mostrando-chat');
 }
 
 function atualizarMensagensSeAberta() {
@@ -959,10 +1018,28 @@ function atualizarMensagensSeAberta() {
     });
 }
 
+// ---- Seletor de emoji simples ----
+const EMOJIS_COMUNS = ['😀','😂','😊','😍','👍','🙏','❤️','🎉','😉','😢','😮','🔥','✅','❌','⏰','📦','💳','🙌','😅','🤔'];
+
+function alternarPainelEmoji() {
+  const painel = document.getElementById('painelEmoji');
+  if (!painel.classList.contains('aberto') && painel.innerHTML === '') {
+    painel.innerHTML = EMOJIS_COMUNS.map(e => '<span onclick="inserirEmoji(\'' + e + '\')">' + e + '</span>').join('');
+  }
+  painel.classList.toggle('aberto');
+}
+
+function inserirEmoji(emoji) {
+  const input = document.getElementById('textoResposta');
+  input.value += emoji;
+  input.focus();
+}
+
 function enviarResposta() {
   const input = document.getElementById('textoResposta');
   const texto = input.value.trim();
   if (!texto || !numeroAtivo || !phoneNumberIdAtivo) return;
+  document.getElementById('painelEmoji').classList.remove('aberto');
 
   fetch('/api/enviar', {
     method: 'POST',
