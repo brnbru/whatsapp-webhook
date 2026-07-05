@@ -75,7 +75,7 @@ https://www.desejochic.com.br/suporte-ao-cliente/`,
     mensagens: {
       boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.',
       menu: 'Como podemos te ajudar hoje?',
-      vendas: 'Show! Me conta o que você está procurando que já te ajudo por aqui. 😊',
+      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
       posVenda: `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com
 
 Ou preencha o formulário abaixo:
