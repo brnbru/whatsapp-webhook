@@ -59,10 +59,10 @@ const CONFIG_LOJAS = {
 Atendimento: segunda à sexta, das 10h às 17h.`,
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
 
 Ou preencha o formulário abaixo:
-https://www.desejochic.com.br/suporte-ao-cliente/`,
+https://www.desejochic.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -75,11 +75,11 @@ https://www.desejochic.com.br/suporte-ao-cliente/`,
     mensagens: {
       boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.',
       menu: 'Como podemos te ajudar hoje?',
-      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*'',
-      posVenda: `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com
+      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com
 
 Ou preencha o formulário abaixo:
-https://www.multiprazer.com.br/suporte-ao-cliente/`,
+https://www.multiprazer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -95,11 +95,11 @@ https://www.multiprazer.com.br/suporte-ao-cliente/`,
     mensagens: {
       boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
       menu: 'Como podemos te ajudar hoje?',
-      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*'',
-      posVenda: `Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com
+      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com
 
 Ou preencha o formulário abaixo:
-https://www.lojasatisfyer.com.br/suporte-ao-cliente/`,
+https://www.lojasatisfyer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
