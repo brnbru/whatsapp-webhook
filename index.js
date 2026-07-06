@@ -59,10 +59,7 @@ const CONFIG_LOJAS = {
 Atendimento: segunda à sexta, das 10h às 17h.`,
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br
-
-Ou preencha o formulário abaixo:
-https://www.desejochic.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@desejochic.com.br\n\nOu preencha o formulário abaixo:\nhttps://www.desejochic.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -76,10 +73,7 @@ https://www.desejochic.com.br/suporte-ao-cliente/',
       boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.',
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com
-
-Ou preencha o formulário abaixo:
-https://www.multiprazer.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com\n\nOu preencha o formulário abaixo:\nhttps://www.multiprazer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -96,10 +90,7 @@ https://www.multiprazer.com.br/suporte-ao-cliente/',
       boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com
-
-Ou preencha o formulário abaixo:
-https://www.lojasatisfyer.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -555,67 +546,6 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 // Lista todas as conversas (resumo)
-// Devolve a chave pública VAPID, pra o navegador poder se inscrever no push
-// Registra um número de telefone na Cloud API (etapa técnica que às vezes
-// fica pendente mesmo depois do número já estar verificado por SMS).
-// Chama isso UMA VEZ por número, quando o WhatsApp Manager mostrar "Pendente"
-// com o aviso de "registre este número usando a API de registro".
-app.post('/api/registrar-numero', checarSenha, async (req, res) => {
-  const { phoneNumberId, pin } = req.body;
-  if (!phoneNumberId || !pin) {
-    return res.status(400).json({ erro: 'Preencha phoneNumberId e pin (6 dígitos)' });
-  }
-
-  try {
-    const resposta = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/register`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ messaging_product: 'whatsapp', pin }),
-    });
-    const dados = await resposta.json();
-    if (!resposta.ok) {
-      console.error('Erro ao registrar número:', dados);
-      return res.status(500).json({ erro: dados.error?.message || 'Falha ao registrar número', detalhes: dados });
-    }
-    res.json(dados);
-  } catch (erro) {
-    console.error('Erro ao registrar número:', erro);
-    res.status(500).json({ erro: 'Falha ao registrar número' });
-  }
-});
-
-app.get('/api/push-chave-publica', checarSenha, (req, res) => {
-  if (!VAPID_PUBLIC_KEY) {
-    return res.status(500).json({ erro: 'Push não configurado no servidor' });
-  }
-  res.json({ chave: VAPID_PUBLIC_KEY });
-});
-
-// Registra a inscrição de push de um dispositivo
-app.post('/api/push-inscrever', checarSenha, async (req, res) => {
-  try {
-    await salvarInscricaoPush(req.body);
-    res.json({ sucesso: true });
-  } catch (erro) {
-    console.error('Erro ao salvar inscrição de push:', erro);
-    res.status(500).json({ erro: 'Falha ao salvar inscrição' });
-  }
-});
-
-// Remove a inscrição de push de um dispositivo (ex: usuário desativou)
-app.post('/api/push-desinscrever', checarSenha, async (req, res) => {
-  try {
-    if (req.body.endpoint) await removerInscricaoPush(req.body.endpoint);
-    res.json({ sucesso: true });
-  } catch (erro) {
-    console.error('Erro ao remover inscrição de push:', erro);
-    res.status(500).json({ erro: 'Falha ao remover inscrição' });
-  }
-});
-
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
@@ -677,8 +607,6 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
 
     res.json({
       nome: contato.rows[0].nome,
-      // ultimo_contato = 0 indica que o atendimento foi finalizado (manualmente
-      // ou pelo botão "Encerrar atendimento") e ainda não teve contato novo
       finalizado: Number(contato.rows[0].ultimo_contato) === 0 && msgs.rows.length > 0,
       mensagens: msgs.rows.map(m => ({ de: m.de, texto: m.texto, hora: Number(m.hora) })),
     });
@@ -708,9 +636,7 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   }
 });
 
-// Finaliza o atendimento de uma conversa: reseta o "último contato" pra que,
-// se o cliente escrever de novo, o sistema trate como conversa nova e
-// mande a saudação automática outra vez. O histórico de mensagens é mantido.
+// Finaliza o atendimento de uma conversa
 app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (req, res) => {
   const { numero, phoneNumberId } = req.params;
 
@@ -730,6 +656,64 @@ app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (
   }
 });
 
+// Devolve a chave pública VAPID, pra o navegador poder se inscrever no push
+app.get('/api/push-chave-publica', checarSenha, (req, res) => {
+  if (!VAPID_PUBLIC_KEY) {
+    return res.status(500).json({ erro: 'Push não configurado no servidor' });
+  }
+  res.json({ chave: VAPID_PUBLIC_KEY });
+});
+
+// Registra a inscrição de push de um dispositivo
+app.post('/api/push-inscrever', checarSenha, async (req, res) => {
+  try {
+    await salvarInscricaoPush(req.body);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao salvar inscrição de push:', erro);
+    res.status(500).json({ erro: 'Falha ao salvar inscrição' });
+  }
+});
+
+// Remove a inscrição de push de um dispositivo
+app.post('/api/push-desinscrever', checarSenha, async (req, res) => {
+  try {
+    if (req.body.endpoint) await removerInscricaoPush(req.body.endpoint);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao remover inscrição de push:', erro);
+    res.status(500).json({ erro: 'Falha ao remover inscrição' });
+  }
+});
+
+// Registra um número de telefone na Cloud API
+app.post('/api/registrar-numero', checarSenha, async (req, res) => {
+  const { phoneNumberId, pin } = req.body;
+  if (!phoneNumberId || !pin) {
+    return res.status(400).json({ erro: 'Preencha phoneNumberId e pin (6 dígitos)' });
+  }
+
+  try {
+    const resposta = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/register`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messaging_product: 'whatsapp', pin }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) {
+      console.error('Erro ao registrar número:', dados);
+      return res.status(500).json({ erro: dados.error?.message || 'Falha ao registrar número', detalhes: dados });
+    }
+    res.json(dados);
+  } catch (erro) {
+    console.error('Erro ao registrar número:', erro);
+    res.status(500).json({ erro: 'Falha ao registrar número' });
+  }
+});
+
 // ==========================================
 // Página da Inbox (HTML simples, sem framework)
 // ==========================================
@@ -738,8 +722,7 @@ app.get('/inbox', (req, res) => {
 });
 
 // ==========================================
-// Arquivos do PWA — permitem "instalar" a inbox como um app no celular
-// (Adicionar à tela inicial), com ícone e abrindo em tela cheia.
+// Arquivos do PWA
 // ==========================================
 app.get('/manifest.json', (req, res) => {
   res.json({
@@ -756,7 +739,6 @@ app.get('/manifest.json', (req, res) => {
   });
 });
 
-// Ícone simples (balão de conversa verde) usado no manifest e na tela inicial
 app.get('/icon.svg', (req, res) => {
   res.type('image/svg+xml').send(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
@@ -769,18 +751,15 @@ app.get('/icon.svg', (req, res) => {
   `);
 });
 
-// Service worker mínimo — só existe pra satisfazer o requisito do navegador
-// de "isso pode ser instalado como app". Não faz cache de nada.
 app.get('/sw.js', (req, res) => {
   res.type('application/javascript').send(`
     self.addEventListener('install', () => self.skipWaiting());
     self.addEventListener('activate', () => self.clients.claim());
-    self.addEventListener('fetch', () => {}); // sem cache offline por enquanto
+    self.addEventListener('fetch', () => {});
 
-    // Notificação push de verdade — chega mesmo com o app/aba fechado
     self.addEventListener('push', (event) => {
       let dados = {};
-      try { dados = event.data ? event.data.json() : {}; } catch (e) { /* ignora payload inválido */ }
+      try { dados = event.data ? event.data.json() : {}; } catch (e) { }
 
       event.waitUntil(
         self.registration.showNotification(dados.title || 'Nova mensagem', {
@@ -795,7 +774,6 @@ app.get('/sw.js', (req, res) => {
       );
     });
 
-    // Ao tocar na notificação, abre (ou foca) a aba da inbox
     self.addEventListener('notificationclick', (event) => {
       event.notification.close();
       event.waitUntil(
@@ -872,7 +850,6 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .erro { color: #d32f2f; font-size: 13px; margin-top: 6px; }
   .badge-finalizado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #d9fdd3; color: #075E54; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
 
-  /* ---- Mobile: lista e chat ocupam a tela inteira, um de cada vez ---- */
   @media (max-width: 768px) {
     .container { position: relative; overflow: hidden; }
     .sidebar { width: 100%; position: absolute; inset: 0; z-index: 1; transition: transform 0.2s ease; }
@@ -932,8 +909,6 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 </div>
 
 <script>
-// Mapa número -> nome da loja, gerado automaticamente a partir da CONFIG_LOJAS
-// lá no topo do arquivo (é só editar lá que aparece atualizado aqui também)
 const NOMES_LOJAS = ${JSON.stringify(
   Object.fromEntries(Object.entries(CONFIG_LOJAS).map(([numero, cfg]) => [numero, cfg.nomeEmpresa]))
 )};
@@ -944,14 +919,12 @@ let phoneNumberIdAtivo = null;
 let ultimaLista = [];
 let abaAtiva = 'entrada';
 let primeiroCarregamento = true;
-const ultimaHoraConhecida = new Map(); // "phoneNumberId|numero" -> ultimaHora já vista
+const ultimaHoraConhecida = new Map();
 
-// Registra o service worker (necessário pra poder "instalar" a inbox como app)
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
-// Toca um "ding" curto usando Web Audio (não depende de nenhum arquivo de som)
 function tocarSomNotificacao() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -966,7 +939,7 @@ function tocarSomNotificacao() {
       osc.start(ctx.currentTime + i * 0.12);
       osc.stop(ctx.currentTime + i * 0.12 + 0.3);
     });
-  } catch (e) { /* navegador não suporta, ignora */ }
+  } catch (e) { }
 }
 
 function atualizarBotaoNotificacao() {
@@ -989,7 +962,6 @@ function pedirPermissaoNotificacao() {
   });
 }
 
-// Converte a chave pública VAPID (base64) pro formato que o navegador espera
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -1001,11 +973,9 @@ function urlBase64ToUint8Array(base64String) {
 
 let pushAtivo = false;
 
-// Inscreve este dispositivo pra receber notificações push de verdade,
-// que chegam mesmo com o app/aba fechado
 function inscreverPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    console.warn('Este navegador não suporta push de verdade — só notificação com o app aberto.');
+    console.warn('Este navegador não suporta push de verdade.');
     return;
   }
 
@@ -1024,13 +994,11 @@ function inscreverPush() {
     }))
     .then(() => {
       pushAtivo = true;
-      console.log('Inscrito em notificações push de verdade (funciona com o app fechado).');
+      console.log('Inscrito em notificações push.');
     })
     .catch(erro => console.error('Erro ao se inscrever em push:', erro));
 }
 
-// Compara a lista nova com a última vista e toca som / notifica quando um
-// CLIENTE (não você) manda mensagem nova numa conversa
 function checarMensagensNovas(lista) {
   let temMensagemNova = false;
 
@@ -1051,16 +1019,11 @@ function checarMensagensNovas(lista) {
   primeiroCarregamento = false;
 }
 
-// Mostra a notificação via service worker — isso é o que dá o visual de
-// "banner" de verdade (com ícone, na central de notificações do celular),
-// em vez de um alerta simples só dentro do navegador
 function mostrarNotificacaoBanner(c) {
   if (!('Notification' in window) || Notification.permission !== 'granted') {
     console.warn('Notificação não mostrada: permissão não concedida.');
     return;
   }
-  // Se o push de verdade já está ativo, o servidor mesmo vai mandar a
-  // notificação — evita mostrar duas (uma daqui, outra do push)
   if (pushAtivo) return;
 
   const titulo = c.nome + ' • ' + (NOMES_LOJAS[c.portal] || c.portal);
@@ -1068,7 +1031,7 @@ function mostrarNotificacaoBanner(c) {
     body: c.ultimaMensagem,
     icon: '/icon.svg',
     badge: '/icon.svg',
-    tag: c.phoneNumberId + '|' + c.numero, // agrupa notificações da mesma conversa
+    tag: c.phoneNumberId + '|' + c.numero,
     renotify: true,
     vibrate: [200, 100, 200],
     data: { numero: c.numero, phoneNumberId: c.phoneNumberId },
@@ -1079,7 +1042,7 @@ function mostrarNotificacaoBanner(c) {
       .then(reg => reg.showNotification(titulo, opcoes))
       .then(() => console.log('Notificação enviada via service worker.'))
       .catch(erro => {
-        console.error('Falha ao notificar via service worker, tentando direto:', erro);
+        console.error('Falha ao notificar via service worker:', erro);
         try { new Notification(titulo, opcoes); } catch (e) { console.error('Falha também no modo direto:', e); }
       });
   } else {
@@ -1100,7 +1063,7 @@ function entrar() {
       atualizarBotaoNotificacao();
       if ('Notification' in window && Notification.permission === 'granted') inscreverPush();
       carregarConversas();
-      setInterval(carregarConversas, 5000); // atualiza a lista a cada 5s
+      setInterval(carregarConversas, 5000);
     })
     .catch(erro => {
       document.getElementById('erroLogin').textContent = erro.message;
@@ -1127,8 +1090,6 @@ function carregarConversas() {
     });
 }
 
-// Mantém as opções do seletor de portal atualizadas com os números que já
-// receberam mensagem, sem perder a opção selecionada no momento
 function atualizarSeletorPortal() {
   const select = document.getElementById('seletorPortal');
   const selecionadoAntes = select.value || 'todos';
@@ -1189,12 +1150,11 @@ function abrirConversa(numero, phoneNumberId, nome) {
   document.getElementById('chatVazio').style.display = 'none';
   document.getElementById('chatAberto').style.display = 'flex';
   document.getElementById('chatNome').textContent = nome + ' (' + numero + ')';
-  document.querySelector('.container').classList.add('mostrando-chat'); // mobile: mostra a tela do chat
+  document.querySelector('.container').classList.add('mostrando-chat');
   carregarConversas();
   atualizarMensagensSeAberta();
 }
 
-// Mobile: volta pra lista de conversas sem perder a conversa selecionada
 function fecharConversaMobile() {
   document.querySelector('.container').classList.remove('mostrando-chat');
 }
@@ -1223,7 +1183,6 @@ function atualizarMensagensSeAberta() {
     });
 }
 
-// ---- Seletor de emoji simples ----
 const EMOJIS_COMUNS = ['😀','😂','😊','😍','👍','🙏','❤️','🎉','😉','😢','😮','🔥','✅','❌','⏰','📦','💳','🙌','😅','🤔'];
 
 function alternarPainelEmoji() {
@@ -1266,7 +1225,7 @@ function enviarResposta() {
 
 function finalizarAtendimento() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
-  if (!confirm('Finalizar este atendimento? Da próxima vez que esse cliente escrever, ele vai receber a mensagem de boas-vindas de novo, como se fosse uma conversa nova.')) {
+  if (!confirm('Finalizar este atendimento? Da próxima vez que esse cliente escrever, ele vai receber a mensagem de boas-vindas de novo.')) {
     return;
   }
 
@@ -1295,7 +1254,6 @@ function escapeHtml(texto) {
 </body>
 </html>`;
 
-// Rota simples para checar se o servidor está de pé
 app.get('/', (req, res) => {
   res.send('Webhook do WhatsApp rodando ✅ — acesse /inbox para ver as conversas.');
 });
