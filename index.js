@@ -1,12 +1,18 @@
 // Webhook do WhatsApp - Resposta automática de boas-vindas + Inbox simples
 // DesejoChic
 // Agora com as conversas salvas em um banco Postgres (não some quando o servidor reinicia)
+// E com suporte a envio/recebimento de fotos, vídeos, áudios e documentos
 
 const express = require('express');
 const { Pool } = require('pg');
 const webpush = require('web-push');
+const multer = require('multer');
 const app = express();
 app.use(express.json());
+
+// Processa uploads de arquivo (fotos, documentos etc.) direto na memória —
+// não salva nada em disco, então funciona bem no Render (disco não é persistente)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 16 * 1024 * 1024 } }); // até 16MB
 
 // Necessário para o Render: sem isso, req.ip mostraria sempre o IP interno
 // do proxy do Render, e não o IP real de quem está acessando.
@@ -49,8 +55,6 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 // ==========================================
 const CONFIG_LOJAS = {
   // ---- DesejoChic -----------------------------------------------------
-  // ATENÇÃO: confirme esse número no seletor de portal da inbox (pode não
-  // ser exatamente esse — ajuste se necessário)
   '555199171251': {
     nomeEmpresa: 'DesejoChic',
     mensagens: {
@@ -81,9 +85,6 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
   },
 
   // ---- LojaSatisfyer ------------------------------------------------------
-  // ATENÇÃO: número ainda não verificado — confirme essa chave no seletor de
-  // portal da inbox assim que a Meta aprovar o número (baseado no print, deve
-  // ser este, mas pode precisar de ajuste)
   '5511922197120': {
     nomeEmpresa: 'LojaSatisfyer',
     mensagens: {
@@ -98,17 +99,12 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
   },
 };
 
-// Configuração usada quando a mensagem vem de um número que não está
-// cadastrado ali em cima (troque a chave se quiser apontar pra outra loja)
 const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
 
-// Busca a configuração (mensagens, nome da empresa) da loja dona do número
-// que recebeu a mensagem. Cai na padrão se o número não estiver cadastrado.
 function pegarConfigLoja(numeroExibicao) {
   return CONFIG_LOJAS[numeroExibicao] || CONFIG_LOJA_PADRAO;
 }
 
-// Quantas horas sem contato para considerar "nova conversa" e reenviar a saudação
 const HORAS_PARA_RESETAR = 24;
 
 // ==========================================
@@ -120,10 +116,9 @@ if (!DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false }, // necessário para Neon/Render Postgres
+  ssl: { rejectUnauthorized: false },
 });
 
-// Cria as tabelas se ainda não existirem
 async function iniciarBanco() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS contatos (
@@ -132,25 +127,12 @@ async function iniciarBanco() {
       ultimo_contato BIGINT
     );
   `);
-  // Colunas de controle do menu de botões (adicionadas depois — o IF NOT EXISTS
-  // garante que funciona tanto num banco novo quanto num que já existia antes)
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS aguardando_menu BOOLEAN NOT NULL DEFAULT false;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS opcao_escolhida TEXT;`);
-  // Guarda qual dos SEUS números de WhatsApp recebeu as mensagens desse cliente,
-  // pra responder pelo número certo quando você tiver mais de um número cadastrado
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
-  // Número de telefone "de verdade" (ex: 5511912855054), só pra exibir na inbox
-  // e deixar fácil identificar qual portal/número atendeu cada cliente
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS numero_empresa_exibicao TEXT;`);
 
-  // ---- MIGRAÇÃO IMPORTANTE ----
-  // Antes, cada cliente só podia ter UMA conversa no sistema todo (a chave era
-  // só o número do cliente). Isso fazia o mesmo cliente falando com números
-  // diferentes (DesejoChic e MultiPrazer) virar uma única conversa bagunçada.
-  // Agora a identidade de uma conversa é CLIENTE + NÚMERO DA EMPRESA.
   await pool.query(`ALTER TABLE contatos DROP CONSTRAINT IF EXISTS contatos_pkey;`);
-  // Linhas antigas (de antes dessa coluna existir) não têm phone_number_id
-  // preenchido — usa o número padrão do .env pra elas não ficarem "órfãs"
   await pool.query(`UPDATE contatos SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
   await pool.query(`ALTER TABLE contatos ALTER COLUMN phone_number_id SET NOT NULL;`);
   await pool.query(`ALTER TABLE contatos ADD PRIMARY KEY (numero, phone_number_id);`);
@@ -164,9 +146,13 @@ async function iniciarBanco() {
       hora BIGINT NOT NULL
     );
   `);
-  // Mensagens também precisam saber de qual conversa (cliente + empresa) elas são
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
   await pool.query(`UPDATE mensagens SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
+  // ---- Suporte a mídia (fotos, vídeos, áudios, documentos) ----
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'texto';`);
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_dados BYTEA;`);
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_mime TEXT;`);
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_nome TEXT;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
@@ -180,8 +166,6 @@ async function iniciarBanco() {
   console.log('Banco de dados pronto.');
 }
 
-// Garante que o contato existe (por cliente + número da empresa), atualiza o
-// nome e o número de exibição da empresa
 async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibicao) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
@@ -194,17 +178,27 @@ async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibica
   );
 }
 
-async function salvarMensagem(numero, phoneNumberId, de, texto) {
+// Salva uma mensagem. `midia` é opcional: { tipo, dados (Buffer), mime, nome }
+async function salvarMensagem(numero, phoneNumberId, de, texto, midia) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
-  await pool.query(
-    `INSERT INTO mensagens (numero, phone_number_id, de, texto, hora) VALUES ($1, $2, $3, $4, $5)`,
-    [numero, idEmpresa, de, texto, Date.now()]
+  const r = await pool.query(
+    `INSERT INTO mensagens (numero, phone_number_id, de, texto, hora, tipo, midia_dados, midia_mime, midia_nome)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [
+      numero,
+      idEmpresa,
+      de,
+      texto,
+      Date.now(),
+      midia?.tipo || 'texto',
+      midia?.dados || null,
+      midia?.mime || null,
+      midia?.nome || null,
+    ]
   );
+  return r.rows[0].id;
 }
 
-// Busca o estado atual de uma conversa (cliente + número da empresa): quando
-// foi o último contato, se o menu está esperando resposta, qual opção já foi
-// escolhida, e o número de exibição da empresa
 async function pegarEstadoContato(numero, phoneNumberId) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
@@ -229,7 +223,6 @@ async function atualizarUltimoContato(numero, phoneNumberId, timestamp) {
   );
 }
 
-// Atualiza o estado do menu de botões para uma conversa
 async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEscolhida) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
@@ -238,7 +231,6 @@ async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEsc
   );
 }
 
-// Salva a inscrição de push de um dispositivo (celular/navegador do admin)
 async function salvarInscricaoPush(subscription) {
   await pool.query(
     `INSERT INTO push_subscriptions (endpoint, subscription, criado_em)
@@ -252,8 +244,6 @@ async function removerInscricaoPush(endpoint) {
   await pool.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [endpoint]);
 }
 
-// Manda a notificação push de verdade pra todos os dispositivos inscritos
-// (funciona mesmo com o app/aba fechado). Remove inscrições que expiraram.
 async function notificarTodosPorPush(payload) {
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return;
 
@@ -264,7 +254,6 @@ async function notificarTodosPorPush(payload) {
     try {
       await webpush.sendNotification(linha.subscription, corpo);
     } catch (erro) {
-      // Código 404/410 = inscrição expirou ou o usuário revogou a permissão
       if (erro.statusCode === 404 || erro.statusCode === 410) {
         await removerInscricaoPush(linha.endpoint);
       } else {
@@ -272,6 +261,59 @@ async function notificarTodosPorPush(payload) {
       }
     }
   }
+}
+
+// ==========================================
+// Funções de mídia (baixar do WhatsApp / subir pro WhatsApp)
+// ==========================================
+
+// Baixa um arquivo de mídia que o cliente mandou, usando o ID que vem no webhook
+async function baixarMidiaWhatsApp(mediaId) {
+  const metaResp = await fetch(`https://graph.facebook.com/v20.0/${mediaId}`, {
+    headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` },
+  });
+  const metaDados = await metaResp.json();
+  if (!metaResp.ok) throw new Error(JSON.stringify(metaDados));
+
+  const arquivoResp = await fetch(metaDados.url, {
+    headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` },
+  });
+  if (!arquivoResp.ok) throw new Error('Falha ao baixar o arquivo de mídia');
+
+  const buffer = Buffer.from(await arquivoResp.arrayBuffer());
+  return { dados: buffer, mime: metaDados.mime_type };
+}
+
+// Sobe um arquivo pro WhatsApp (necessário antes de poder enviar como mensagem)
+async function subirMidiaParaMeta(buffer, mime, numeroEmpresa) {
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('file', new Blob([buffer], { type: mime }));
+
+  const resposta = await fetch(`https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/media`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` },
+    body: form,
+  });
+  const dados = await resposta.json();
+  if (!resposta.ok) throw new Error(JSON.stringify(dados));
+  return dados.id;
+}
+
+// Decide o "type" do WhatsApp (image/video/audio/document) a partir do mime type
+function tipoWhatsAppPorMime(mime) {
+  if (!mime) return 'document';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  return 'document';
+}
+
+// Texto curto pra usar como prévia na lista de conversas, quando a última
+// mensagem é uma mídia sem legenda
+function legendaPadraoPorTipo(tipo) {
+  const mapa = { image: '📷 Foto', video: '🎥 Vídeo', audio: '🎵 Áudio', document: '📎 Documento', sticker: '😀 Figurinha' };
+  return mapa[tipo] || '';
 }
 
 // ==========================================
@@ -290,6 +332,9 @@ app.get('/webhook', (req, res) => {
   }
 });
 
+// Tipos de mensagem do WhatsApp que representam mídia (foto/vídeo/áudio/arquivo)
+const TIPOS_DE_MIDIA = ['image', 'video', 'audio', 'document', 'sticker'];
+
 // ==========================================
 // Rota que recebe as mensagens de verdade
 // ==========================================
@@ -306,16 +351,12 @@ app.post('/webhook', async (req, res) => {
 
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
-    // Qual dos SEUS números de WhatsApp recebeu essa mensagem — isso agora faz
-    // parte da IDENTIDADE da conversa (o mesmo cliente pode ter uma conversa
-    // separada com cada um dos seus números/lojas)
     const phoneNumberId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
     const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
 
     await garantirContato(numeroCliente, nomeCliente, phoneNumberId, numeroEmpresaExibicao);
     const estado = await pegarEstadoContato(numeroCliente, phoneNumberId);
     const numeroEmpresa = phoneNumberId;
-    // Qual loja é essa (DesejoChic, MultiPrazer, etc.) e quais mensagens ela usa
     const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
     const msg = configLoja.mensagens;
 
@@ -332,8 +373,6 @@ app.post('/webhook', async (req, res) => {
         data: { numero: numeroCliente, phoneNumberId },
       }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
-      // Se já tinha escolhido uma opção nesta conversa, bloqueia, avisa e reenvia o menu
-      // (evita que ele clique em vários botões diferentes na mesma conversa)
       if (estado?.opcaoEscolhida) {
         await enviarMensagem(numeroCliente, msg.jaEscolheu, numeroEmpresa);
         await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', msg.jaEscolheu);
@@ -347,17 +386,38 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
-    // ---- Mensagem de texto normal ----
-    const textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
-    await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido);
+    // ---- Mensagem de mídia (foto, vídeo, áudio, documento, figurinha) ou texto ----
+    let textoRecebido;
+    let midiaRecebida = null;
+
+    if (TIPOS_DE_MIDIA.includes(mensagem.type)) {
+      const campoMidia = mensagem[mensagem.type] || {};
+      textoRecebido = campoMidia.caption || '';
+      try {
+        const baixada = await baixarMidiaWhatsApp(campoMidia.id);
+        midiaRecebida = {
+          tipo: mensagem.type,
+          dados: baixada.dados,
+          mime: baixada.mime,
+          nome: campoMidia.filename || null,
+        };
+      } catch (erroMidia) {
+        console.error('Erro ao baixar mídia recebida:', erroMidia);
+        textoRecebido = textoRecebido || '[Não foi possível baixar o arquivo enviado pelo cliente]';
+      }
+    } else {
+      textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
+    }
+
+    await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido, midiaRecebida);
     notificarTodosPorPush({
       title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
-      body: textoRecebido,
+      body: textoRecebido || legendaPadraoPorTipo(mensagem.type),
       tag: phoneNumberId + '|' + numeroCliente,
       data: { numero: numeroCliente, phoneNumberId },
     }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
-    // O menu foi enviado e o cliente digitou algo em vez de clicar num botão
+    // O menu foi enviado e o cliente digitou/mandou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
       await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
       await enviarMensagem(numeroCliente, msg.naoEntendi, numeroEmpresa);
@@ -381,8 +441,6 @@ app.post('/webhook', async (req, res) => {
   }
 });
 
-// Envia o menu de botões (Vendas / Pós-venda / Encerrar) e marca que está
-// esperando o cliente escolher uma opção
 async function enviarMenu(numero, numeroEmpresa, configLoja) {
   await enviarBotoes(numero, configLoja.mensagens.menu, [
     { id: 'vendas', titulo: 'Vendas' },
@@ -393,7 +451,6 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
   await definirEstadoMenu(numero, numeroEmpresa, true, null);
 }
 
-// Decide o que responder quando o cliente clica em um botão do menu
 async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa, configLoja) {
   const msg = configLoja.mensagens;
   let resposta;
@@ -407,7 +464,6 @@ async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa,
       break;
     case 'encerrar':
       resposta = msg.encerramento;
-      // Reseta o controle de 24h: se o cliente escrever de novo, é tratado como conversa nova
       await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numero, phoneNumberId]);
       break;
     default:
@@ -448,8 +504,6 @@ async function enviarMensagem(para, texto, numeroEmpresa) {
   return dados;
 }
 
-// Envia uma mensagem com até 3 botões de resposta rápida.
-// botoes: [{ id: 'vendas', titulo: 'Vendas' }, ...] (título com no máximo 20 caracteres)
 async function enviarBotoes(para, corpo, botoes, numeroEmpresa) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -486,22 +540,53 @@ async function enviarBotoes(para, corpo, botoes, numeroEmpresa) {
   return dados;
 }
 
+// Envia uma mensagem de mídia (foto, vídeo, áudio ou documento) já enviada pra Meta
+async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, nomeArquivo) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
+
+  const corpoMidia = { id: mediaId };
+  if (legenda && (tipo === 'image' || tipo === 'video' || tipo === 'document')) corpoMidia.caption = legenda;
+  if (tipo === 'document' && nomeArquivo) corpoMidia.filename = nomeArquivo;
+
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: para,
+      type: tipo,
+      [tipo]: corpoMidia,
+    }),
+  });
+
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    console.error('Erro ao enviar mídia:', dados);
+    throw new Error(JSON.stringify(dados));
+  } else {
+    console.log('Mídia enviada para', para);
+  }
+  return dados;
+}
+
 // ==========================================
 // Proteção por senha para as rotas da inbox, com bloqueio contra
 // tentativas repetidas (a senha vem no cabeçalho x-admin-password)
 // ==========================================
-const MAX_TENTATIVAS = 5;           // quantas senhas erradas seguidas permite
-const JANELA_MINUTOS = 10;          // ...dentro desse período
-const BLOQUEIO_MINUTOS = 15;        // tempo que fica bloqueado depois de estourar o limite
+const MAX_TENTATIVAS = 5;
+const JANELA_MINUTOS = 10;
+const BLOQUEIO_MINUTOS = 15;
 
-const tentativasPorIp = new Map(); // ip -> { erros: number, primeiraTentativa: number, bloqueadoAte: number|null }
+const tentativasPorIp = new Map();
 
 function checarSenha(req, res, next) {
   const ip = req.ip;
   const agora = Date.now();
   const estado = tentativasPorIp.get(ip) || { erros: 0, primeiraTentativa: agora, bloqueadoAte: null };
 
-  // Se está bloqueado, recusa sem nem olhar a senha
   if (estado.bloqueadoAte && agora < estado.bloqueadoAte) {
     const minutosRestantes = Math.ceil((estado.bloqueadoAte - agora) / 60000);
     return res.status(429).json({ erro: `Muitas tentativas erradas. Tente novamente em ${minutosRestantes} min.` });
@@ -510,7 +595,6 @@ function checarSenha(req, res, next) {
   const senha = req.headers['x-admin-password'];
 
   if (senha !== ADMIN_PASSWORD) {
-    // Reinicia a janela de contagem se já passou o tempo
     if (agora - estado.primeiraTentativa > JANELA_MINUTOS * 60 * 1000) {
       estado.erros = 0;
       estado.primeiraTentativa = agora;
@@ -528,12 +612,10 @@ function checarSenha(req, res, next) {
     return res.status(401).json({ erro: 'Senha incorreta' });
   }
 
-  // Senha certa: limpa o histórico de tentativas desse IP
   tentativasPorIp.delete(ip);
   next();
 }
 
-// Limpeza periódica pra não deixar o Map crescendo pra sempre
 setInterval(() => {
   const agora = Date.now();
   for (const [ip, estado] of tentativasPorIp.entries()) {
@@ -553,10 +635,11 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
              m.de AS ultimo_remetente,
+             m.tipo AS ultimo_tipo,
              (SELECT COUNT(*) FROM mensagens WHERE numero = c.numero AND phone_number_id = c.phone_number_id) AS total_mensagens
       FROM contatos c
       LEFT JOIN LATERAL (
-        SELECT texto, hora, de FROM mensagens
+        SELECT texto, hora, de, tipo FROM mensagens
         WHERE numero = c.numero AND phone_number_id = c.phone_number_id
         ORDER BY hora DESC
         LIMIT 1
@@ -571,7 +654,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
         numero: row.numero,
         phoneNumberId: row.phone_number_id,
         nome: row.nome,
-        ultimaMensagem: row.ultima_mensagem || '',
+        ultimaMensagem: row.ultima_mensagem || legendaPadraoPorTipo(row.ultimo_tipo),
         ultimaHora: row.ultima_hora ? Number(row.ultima_hora) : 0,
         ultimoRemetente: row.ultimo_remetente || null,
         totalMensagens,
@@ -601,14 +684,23 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
     }
 
     const msgs = await pool.query(
-      `SELECT de, texto, hora FROM mensagens WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
+      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome FROM mensagens
+       WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
       [numero, phoneNumberId]
     );
 
     res.json({
       nome: contato.rows[0].nome,
       finalizado: Number(contato.rows[0].ultimo_contato) === 0 && msgs.rows.length > 0,
-      mensagens: msgs.rows.map(m => ({ de: m.de, texto: m.texto, hora: Number(m.hora) })),
+      mensagens: msgs.rows.map(m => ({
+        id: m.id,
+        de: m.de,
+        texto: m.texto,
+        hora: Number(m.hora),
+        tipo: m.tipo || 'texto',
+        midiaMime: m.midia_mime,
+        midiaNome: m.midia_nome,
+      })),
     });
   } catch (erro) {
     console.error('Erro ao buscar conversa:', erro);
@@ -616,7 +708,28 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
   }
 });
 
-// Envia uma resposta manual para uma conversa (cliente + número da empresa)
+// Serve o arquivo de uma mensagem de mídia (foto, vídeo, áudio, documento)
+app.get('/api/midia/:id', checarSenha, async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT midia_dados, midia_mime, midia_nome FROM mensagens WHERE id = $1`,
+      [req.params.id]
+    );
+    if (!r.rows[0] || !r.rows[0].midia_dados) {
+      return res.status(404).send('Mídia não encontrada');
+    }
+    res.set('Content-Type', r.rows[0].midia_mime || 'application/octet-stream');
+    if (r.rows[0].midia_nome) {
+      res.set('Content-Disposition', `inline; filename="${r.rows[0].midia_nome}"`);
+    }
+    res.send(r.rows[0].midia_dados);
+  } catch (erro) {
+    console.error('Erro ao servir mídia:', erro);
+    res.status(500).send('Erro ao carregar mídia');
+  }
+});
+
+// Envia uma resposta manual de TEXTO para uma conversa (cliente + número da empresa)
 app.post('/api/enviar', checarSenha, async (req, res) => {
   const { numero, phoneNumberId, texto } = req.body;
   if (!numero || !texto) {
@@ -633,6 +746,35 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   } catch (erro) {
     console.error('Erro ao enviar mensagem manual:', erro);
     res.status(500).json({ erro: 'Falha ao enviar mensagem' });
+  }
+});
+
+// Envia um ARQUIVO (foto, vídeo, áudio ou documento) pra uma conversa
+app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req, res) => {
+  const { numero, phoneNumberId, legenda } = req.body;
+  const arquivo = req.file;
+
+  if (!numero || !arquivo) {
+    return res.status(400).json({ erro: 'Preencha número e escolha um arquivo' });
+  }
+
+  const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
+  const tipo = tipoWhatsAppPorMime(arquivo.mimetype);
+
+  try {
+    const mediaId = await subirMidiaParaMeta(arquivo.buffer, arquivo.mimetype, numeroEmpresa);
+    await enviarMensagemMidia(numero, numeroEmpresa, tipo, mediaId, legenda, arquivo.originalname);
+    await garantirContato(numero, null, numeroEmpresa, null);
+    await salvarMensagem(numero, numeroEmpresa, 'empresa', legenda || '', {
+      tipo,
+      dados: arquivo.buffer,
+      mime: arquivo.mimetype,
+      nome: arquivo.originalname,
+    });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao enviar mídia:', erro);
+    res.status(500).json({ erro: 'Falha ao enviar arquivo' });
   }
 });
 
@@ -656,7 +798,6 @@ app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (
   }
 });
 
-// Devolve a chave pública VAPID, pra o navegador poder se inscrever no push
 app.get('/api/push-chave-publica', checarSenha, (req, res) => {
   if (!VAPID_PUBLIC_KEY) {
     return res.status(500).json({ erro: 'Push não configurado no servidor' });
@@ -664,7 +805,6 @@ app.get('/api/push-chave-publica', checarSenha, (req, res) => {
   res.json({ chave: VAPID_PUBLIC_KEY });
 });
 
-// Registra a inscrição de push de um dispositivo
 app.post('/api/push-inscrever', checarSenha, async (req, res) => {
   try {
     await salvarInscricaoPush(req.body);
@@ -675,7 +815,6 @@ app.post('/api/push-inscrever', checarSenha, async (req, res) => {
   }
 });
 
-// Remove a inscrição de push de um dispositivo
 app.post('/api/push-desinscrever', checarSenha, async (req, res) => {
   try {
     if (req.body.endpoint) await removerInscricaoPush(req.body.endpoint);
@@ -686,7 +825,6 @@ app.post('/api/push-desinscrever', checarSenha, async (req, res) => {
   }
 });
 
-// Registra um número de telefone na Cloud API
 app.post('/api/registrar-numero', checarSenha, async (req, res) => {
   const { phoneNumberId, pin } = req.body;
   if (!phoneNumberId || !pin) {
@@ -838,10 +976,13 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .msg.cliente { background: white; margin-right: auto; }
   .msg.empresa { background: #d9fdd3; margin-left: auto; }
   .msg .hora { font-size: 11px; color: #999; margin-top: 4px; text-align: right; }
+  .msg img, .msg video { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .msg audio { display: block; margin-bottom: 4px; max-width: 100%; }
+  .msg .link-arquivo { display: inline-flex; align-items: center; gap: 6px; color: #075E54; font-weight: 600; text-decoration: none; }
   .enviar-area { display: flex; align-items: center; padding: 10px; background: #f0f2f5; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; }
   .enviar-area input { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #ccc; font-size: 16px; min-width: 0; }
   .enviar-area button { padding: 10px 20px; background: #25D366; color: white; border: none; border-radius: 20px; cursor: pointer; flex-shrink: 0; }
-  .btn-emoji { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 2px; flex-shrink: 0; line-height: 1; }
+  .btn-emoji, .btn-anexo { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 2px; flex-shrink: 0; line-height: 1; }
   .painel-emoji { position: absolute; bottom: 62px; right: 10px; background: white; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); padding: 8px; display: none; grid-template-columns: repeat(6, 1fr); gap: 4px; z-index: 20; }
   .painel-emoji.aberto { display: grid; }
   .painel-emoji span { font-size: 22px; cursor: pointer; text-align: center; padding: 4px; border-radius: 6px; }
@@ -897,7 +1038,9 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <div class="mensagens" id="mensagensArea"></div>
         <div style="position:relative;">
           <div class="painel-emoji" id="painelEmoji"></div>
+          <input type="file" id="inputArquivo" style="display:none" onchange="enviarArquivoSelecionado()">
           <div class="enviar-area">
+            <button class="btn-anexo" onclick="document.getElementById('inputArquivo').click()" title="Anexar arquivo">📎</button>
             <button class="btn-emoji" onclick="alternarPainelEmoji()">😊</button>
             <input type="text" id="textoResposta" placeholder="Digite uma mensagem" onkeydown="if(event.key==='Enter') enviarResposta()">
             <button onclick="enviarResposta()">Enviar</button>
@@ -920,6 +1063,7 @@ let ultimaLista = [];
 let abaAtiva = 'entrada';
 let primeiroCarregamento = true;
 const ultimaHoraConhecida = new Map();
+const cacheMidiaUrls = new Map();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -1159,6 +1303,53 @@ function fecharConversaMobile() {
   document.querySelector('.container').classList.remove('mostrando-chat');
 }
 
+// Carrega o arquivo de uma mensagem de mídia (com autenticação) e coloca
+// num elemento (img/video/audio/link), com cache pra não baixar de novo
+function carregarMidiaEm(elemento, mensagemId, atributo) {
+  if (cacheMidiaUrls.has(mensagemId)) {
+    elemento[atributo] = cacheMidiaUrls.get(mensagemId);
+    return;
+  }
+  fetch('/api/midia/' + mensagemId, { headers: { 'x-admin-password': senha } })
+    .then(r => r.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      cacheMidiaUrls.set(mensagemId, url);
+      elemento[atributo] = url;
+    })
+    .catch(() => {});
+}
+
+// Monta o elemento visual (imagem/vídeo/áudio/link de download) de uma mensagem de mídia
+function elementoMidia(m) {
+  const container = document.createElement('div');
+
+  if (m.tipo === 'image' || m.tipo === 'sticker') {
+    const img = document.createElement('img');
+    carregarMidiaEm(img, m.id, 'src');
+    container.appendChild(img);
+  } else if (m.tipo === 'video') {
+    const video = document.createElement('video');
+    video.controls = true;
+    carregarMidiaEm(video, m.id, 'src');
+    container.appendChild(video);
+  } else if (m.tipo === 'audio') {
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    carregarMidiaEm(audio, m.id, 'src');
+    container.appendChild(audio);
+  } else {
+    const link = document.createElement('a');
+    link.className = 'link-arquivo';
+    link.textContent = '📎 ' + (m.midiaNome || 'Arquivo');
+    link.target = '_blank';
+    carregarMidiaEm(link, m.id, 'href');
+    container.appendChild(link);
+  }
+
+  return container;
+}
+
 function atualizarMensagensSeAberta() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
   fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), { headers: { 'x-admin-password': senha } })
@@ -1169,8 +1360,25 @@ function atualizarMensagensSeAberta() {
       dados.mensagens.forEach(m => {
         const div = document.createElement('div');
         div.className = 'msg ' + m.de;
-        const hora = new Date(m.hora).toLocaleString('pt-BR');
-        div.innerHTML = escapeHtml(m.texto) + '<div class="hora">' + hora + '</div>';
+
+        if (m.tipo && m.tipo !== 'texto') {
+          div.appendChild(elementoMidia(m));
+          if (m.texto) {
+            const legenda = document.createElement('div');
+            legenda.textContent = m.texto;
+            div.appendChild(legenda);
+          }
+        } else {
+          const textoDiv = document.createElement('div');
+          textoDiv.innerHTML = escapeHtml(m.texto);
+          div.appendChild(textoDiv);
+        }
+
+        const horaDiv = document.createElement('div');
+        horaDiv.className = 'hora';
+        horaDiv.textContent = new Date(m.hora).toLocaleString('pt-BR');
+        div.appendChild(horaDiv);
+
         area.appendChild(div);
       });
       if (dados.finalizado) {
@@ -1221,6 +1429,39 @@ function enviarResposta() {
       atualizarMensagensSeAberta();
     })
     .catch(() => alert('Erro ao enviar mensagem'));
+}
+
+// Envia o arquivo escolhido no seletor (📎). Usa o texto já digitado como legenda.
+function enviarArquivoSelecionado() {
+  const inputArquivo = document.getElementById('inputArquivo');
+  const arquivo = inputArquivo.files[0];
+  if (!arquivo || !numeroAtivo || !phoneNumberIdAtivo) return;
+
+  const inputTexto = document.getElementById('textoResposta');
+  const legenda = inputTexto.value.trim();
+
+  const form = new FormData();
+  form.append('numero', numeroAtivo);
+  form.append('phoneNumberId', phoneNumberIdAtivo);
+  form.append('legenda', legenda);
+  form.append('arquivo', arquivo);
+
+  fetch('/api/enviar-midia', {
+    method: 'POST',
+    headers: { 'x-admin-password': senha },
+    body: form,
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        inputTexto.value = '';
+        inputArquivo.value = '';
+        atualizarMensagensSeAberta();
+      } else {
+        alert(dados.erro || 'Erro ao enviar arquivo');
+      }
+    })
+    .catch(() => alert('Erro ao enviar arquivo'));
 }
 
 function finalizarAtendimento() {
