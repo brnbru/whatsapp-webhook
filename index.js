@@ -131,6 +131,9 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS opcao_escolhida TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS numero_empresa_exibicao TEXT;`);
+  // Contato bloqueado: o bot para de responder automaticamente, mas as
+  // mensagens continuam sendo salvas e você ainda pode responder manualmente
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS bloqueado BOOLEAN NOT NULL DEFAULT false;`);
 
   await pool.query(`ALTER TABLE contatos DROP CONSTRAINT IF EXISTS contatos_pkey;`);
   await pool.query(`UPDATE contatos SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
@@ -202,7 +205,7 @@ async function salvarMensagem(numero, phoneNumberId, de, texto, midia) {
 async function pegarEstadoContato(numero, phoneNumberId) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
-    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, numero_empresa_exibicao
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, numero_empresa_exibicao, bloqueado
      FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
     [numero, idEmpresa]
   );
@@ -212,6 +215,7 @@ async function pegarEstadoContato(numero, phoneNumberId) {
     aguardandoMenu: r.rows[0].aguardando_menu,
     opcaoEscolhida: r.rows[0].opcao_escolhida,
     numeroEmpresaExibicao: r.rows[0].numero_empresa_exibicao,
+    bloqueado: r.rows[0].bloqueado,
   };
 }
 
@@ -229,6 +233,16 @@ async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEsc
     `UPDATE contatos SET aguardando_menu = $1, opcao_escolhida = $2 WHERE numero = $3 AND phone_number_id = $4`,
     [aguardandoMenu, opcaoEscolhida, numero, idEmpresa]
   );
+}
+
+// Bloqueia ou desbloqueia um contato (por cliente + número da empresa)
+async function definirBloqueio(numero, phoneNumberId, bloqueado) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  const r = await pool.query(
+    `UPDATE contatos SET bloqueado = $1 WHERE numero = $2 AND phone_number_id = $3`,
+    [bloqueado, numero, idEmpresa]
+  );
+  return r.rowCount > 0;
 }
 
 async function salvarInscricaoPush(subscription) {
@@ -359,6 +373,19 @@ app.post('/webhook', async (req, res) => {
     const numeroEmpresa = phoneNumberId;
     const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
     const msg = configLoja.mensagens;
+
+    // ---- Contato bloqueado: só guarda a mensagem, não responde nada automaticamente ----
+    if (estado?.bloqueado) {
+      if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${mensagem.interactive.button_reply.title}`);
+      } else if (TIPOS_DE_MIDIA.includes(mensagem.type)) {
+        const campoMidia = mensagem[mensagem.type] || {};
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', campoMidia.caption || legendaPadraoPorTipo(mensagem.type));
+      } else {
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']');
+      }
+      return;
+    }
 
     // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
@@ -631,7 +658,7 @@ setInterval(() => {
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
-      SELECT c.numero, c.phone_number_id, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao,
+      SELECT c.numero, c.phone_number_id, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao, c.bloqueado,
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
              m.de AS ultimo_remetente,
@@ -661,6 +688,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
         finalizado,
         aguardandoMenu: !finalizado && row.aguardando_menu,
         portal: row.numero_empresa_exibicao || 'Não identificado',
+        bloqueado: row.bloqueado,
       };
     });
 
@@ -676,7 +704,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
   try {
     const { numero, phoneNumberId } = req.params;
     const contato = await pool.query(
-      `SELECT nome, ultimo_contato FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
+      `SELECT nome, ultimo_contato, bloqueado FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
       [numero, phoneNumberId]
     );
     if (contato.rows.length === 0) {
@@ -692,6 +720,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
     res.json({
       nome: contato.rows[0].nome,
       finalizado: Number(contato.rows[0].ultimo_contato) === 0 && msgs.rows.length > 0,
+      bloqueado: contato.rows[0].bloqueado,
       mensagens: msgs.rows.map(m => ({
         id: m.id,
         de: m.de,
@@ -795,6 +824,32 @@ app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (
   } catch (erro) {
     console.error('Erro ao finalizar conversa:', erro);
     res.status(500).json({ erro: 'Falha ao finalizar conversa' });
+  }
+});
+
+// Bloqueia um contato: o bot para de responder automaticamente pra ele
+app.post('/api/conversas/:phoneNumberId/:numero/bloquear', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
+  try {
+    const encontrou = await definirBloqueio(numero, phoneNumberId, true);
+    if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao bloquear contato:', erro);
+    res.status(500).json({ erro: 'Falha ao bloquear contato' });
+  }
+});
+
+// Desbloqueia um contato
+app.post('/api/conversas/:phoneNumberId/:numero/desbloquear', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
+  try {
+    const encontrou = await definirBloqueio(numero, phoneNumberId, false);
+    if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao desbloquear contato:', erro);
+    res.status(500).json({ erro: 'Falha ao desbloquear contato' });
   }
 });
 
@@ -969,8 +1024,11 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .chat-header { padding: 14px 16px; background: #075E54; color: white; font-weight: 600; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .chat-header .nome-cliente { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-header .btn-voltar { display: none; background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 0 4px 0 0; line-height: 1; }
-  .chat-header .btn-finalizar { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-  .chat-header .btn-finalizar:hover { background: #ffffff3a; }
+  .chat-header .btn-finalizar, .chat-header .btn-bloquear { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .chat-header .btn-finalizar:hover, .chat-header .btn-bloquear:hover { background: #ffffff3a; }
+  .chat-header .btn-bloquear.ativo { background: #d32f2f66; border-color: #ffffff88; }
+  .aviso-bloqueado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #fde2e2; color: #b71c1c; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
+  .conversa-item .selo-bloqueado { font-size: 11px; color: #b71c1c; background: #fde2e2; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; margin-left: 4px; }
   .mensagens { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
   .msg { max-width: 65%; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
   .msg.cliente { background: white; margin-right: auto; }
@@ -1033,6 +1091,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <div class="chat-header">
           <button class="btn-voltar" onclick="fecharConversaMobile()">‹</button>
           <span id="chatNome" class="nome-cliente"></span>
+          <button class="btn-bloquear" id="btnBloquear" onclick="alternarBloqueio()">🚫 Bloquear</button>
           <button class="btn-finalizar" onclick="finalizarAtendimento()">Finalizar atendimento</button>
         </div>
         <div class="mensagens" id="mensagensArea"></div>
@@ -1062,6 +1121,7 @@ let phoneNumberIdAtivo = null;
 let ultimaLista = [];
 let abaAtiva = 'entrada';
 let primeiroCarregamento = true;
+let contatoBloqueado = false;
 const ultimaHoraConhecida = new Map();
 const cacheMidiaUrls = new Map();
 
@@ -1283,7 +1343,8 @@ function renderizarLista() {
     div.onclick = () => abrirConversa(c.numero, c.phoneNumberId, c.nome);
     div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div>' +
       '<div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>' +
-      (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(NOMES_LOJAS[c.portal] || c.portal) + '</div>' : '');
+      (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(NOMES_LOJAS[c.portal] || c.portal) + '</div>' : '') +
+      (c.bloqueado ? '<div class="selo-bloqueado">🚫 Bloqueado</div>' : '');
     container.appendChild(div);
   });
 }
@@ -1350,11 +1411,20 @@ function elementoMidia(m) {
   return container;
 }
 
+function atualizarBotaoBloqueio() {
+  const btn = document.getElementById('btnBloquear');
+  btn.textContent = contatoBloqueado ? '✅ Desbloquear' : '🚫 Bloquear';
+  btn.classList.toggle('ativo', contatoBloqueado);
+}
+
 function atualizarMensagensSeAberta() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
   fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), { headers: { 'x-admin-password': senha } })
     .then(r => r.json())
     .then(dados => {
+      contatoBloqueado = !!dados.bloqueado;
+      atualizarBotaoBloqueio();
+
       const area = document.getElementById('mensagensArea');
       area.innerHTML = '';
       dados.mensagens.forEach(m => {
@@ -1381,6 +1451,12 @@ function atualizarMensagensSeAberta() {
 
         area.appendChild(div);
       });
+      if (dados.bloqueado) {
+        const aviso = document.createElement('div');
+        aviso.className = 'aviso-bloqueado';
+        aviso.textContent = '🚫 Contato bloqueado — o bot não responde automaticamente';
+        area.appendChild(aviso);
+      }
       if (dados.finalizado) {
         const badge = document.createElement('div');
         badge.className = 'badge-finalizado';
@@ -1483,6 +1559,33 @@ function finalizarAtendimento() {
       }
     })
     .catch(() => alert('Erro ao finalizar atendimento'));
+}
+
+// Bloqueia ou desbloqueia o contato da conversa aberta
+function alternarBloqueio() {
+  if (!numeroAtivo || !phoneNumberIdAtivo) return;
+
+  const acao = contatoBloqueado ? 'desbloquear' : 'bloquear';
+  const mensagemConfirmacao = contatoBloqueado
+    ? 'Desbloquear este contato? O bot volta a responder normalmente pra ele.'
+    : 'Bloquear este contato? O bot para de responder automaticamente (saudação, menu, etc). Você ainda pode responder manualmente se quiser.';
+
+  if (!confirm(mensagemConfirmacao)) return;
+
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo) + '/' + acao, {
+    method: 'POST',
+    headers: { 'x-admin-password': senha },
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        atualizarMensagensSeAberta();
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao atualizar bloqueio');
+      }
+    })
+    .catch(() => alert('Erro ao atualizar bloqueio'));
 }
 
 function escapeHtml(texto) {
