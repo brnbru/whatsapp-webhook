@@ -88,10 +88,10 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
   '5511922197120': {
     nomeEmpresa: 'LojaSatisfyer',
     mensagens: {
-      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a Satisfeel.',
+      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@satisfeel.com.br\n\nOu preencha o formulário abaixo:\nhttps://www.satisfeel.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -100,6 +100,15 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
 };
 
 const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
+
+// ==========================================
+// TEMPLATES APROVADOS — usados pra iniciar conversa com clientes que nunca
+// falaram com você (ou já faz mais de 24h). Precisam já estar aprovados no
+// WhatsApp Manager. Pra adicionar mais um, é só copiar o formato abaixo.
+// ==========================================
+const TEMPLATES_DISPONIVEIS = [
+  { nome: 'hello_world', idioma: 'en_US', parametros: [], label: 'hello_world (teste, sem variáveis)' },
+];
 
 function pegarConfigLoja(numeroExibicao) {
   return CONFIG_LOJAS[numeroExibicao] || CONFIG_LOJA_PADRAO;
@@ -599,8 +608,38 @@ async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, 
   return dados;
 }
 
-// ==========================================
-// Proteção por senha para as rotas da inbox, com bloqueio contra
+// Envia uma mensagem de TEMPLATE aprovado — o único jeito de iniciar contato
+// com alguém que nunca falou com você (ou que já passou de 24h)
+async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, parametros) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
+
+  const components = (parametros && parametros.length > 0)
+    ? [{ type: 'body', parameters: parametros.map(p => ({ type: 'text', text: p })) }]
+    : [];
+
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: para,
+      type: 'template',
+      template: { name: nomeTemplate, language: { code: idioma }, components },
+    }),
+  });
+
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    console.error('Erro ao enviar template:', dados);
+    throw new Error(JSON.stringify(dados));
+  } else {
+    console.log('Template enviado para', para);
+  }
+  return dados;
+}
 // tentativas repetidas (a senha vem no cabeçalho x-admin-password)
 // ==========================================
 const MAX_TENTATIVAS = 5;
@@ -759,6 +798,7 @@ app.get('/api/midia/:id', checarSenha, async (req, res) => {
 });
 
 // Envia uma resposta manual de TEXTO para uma conversa (cliente + número da empresa)
+// Também é usada pra INICIAR uma conversa nova (o contato ainda pode nem existir no banco)
 app.post('/api/enviar', checarSenha, async (req, res) => {
   const { numero, phoneNumberId, texto } = req.body;
   if (!numero || !texto) {
@@ -774,7 +814,7 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mensagem manual:', erro);
-    res.status(500).json({ erro: 'Falha ao enviar mensagem' });
+    res.status(500).json({ erro: 'Falha ao enviar mensagem. Se esse cliente nunca falou com você (ou faz mais de 24h), a Meta exige uma mensagem de modelo aprovada pra iniciar contato.' });
   }
 });
 
@@ -804,6 +844,37 @@ app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req,
   } catch (erro) {
     console.error('Erro ao enviar mídia:', erro);
     res.status(500).json({ erro: 'Falha ao enviar arquivo' });
+  }
+});
+
+// Lista os templates aprovados disponíveis pra iniciar conversa
+app.get('/api/templates', checarSenha, (req, res) => {
+  res.json(TEMPLATES_DISPONIVEIS);
+});
+
+// Envia um TEMPLATE aprovado — funciona mesmo com quem nunca falou com você
+app.post('/api/enviar-template', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId, templateNome, parametros } = req.body;
+  if (!numero || !templateNome) {
+    return res.status(400).json({ erro: 'Preencha número e escolha o modelo' });
+  }
+
+  const template = TEMPLATES_DISPONIVEIS.find(t => t.nome === templateNome);
+  if (!template) {
+    return res.status(400).json({ erro: 'Modelo não encontrado' });
+  }
+
+  const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
+
+  try {
+    await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, parametros || []);
+    await garantirContato(numero, null, numeroEmpresa, null);
+    const textoSalvo = '[Modelo: ' + template.label + ']' + (parametros?.length ? ' ' + parametros.join(', ') : '');
+    await salvarMensagem(numero, numeroEmpresa, 'empresa', textoSalvo);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao enviar template:', erro);
+    res.status(500).json({ erro: 'Falha ao enviar modelo. Confira se ele já foi aprovado pela Meta.' });
   }
 });
 
@@ -1007,6 +1078,8 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .sidebar h2 { padding: 16px; margin: 0; background: #075E54; color: white; font-size: 18px; }
   .seletor-portal { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; }
   .seletor-portal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; background: #f7f7f7; }
+  .btn-nova-conversa { width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px; border: none; background: #25D366; color: white; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .btn-nova-conversa:hover { background: #1fb959; }
   .btn-notificacoes { margin: 0 12px 10px 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cfe9d8; background: #f0fdf4; color: #075E54; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
   .btn-notificacoes:hover { background: #e3fbe9; }
   .btn-notificacoes.ativado { display: none; }
@@ -1049,6 +1122,19 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .erro { color: #d32f2f; font-size: 13px; margin-top: 6px; }
   .badge-finalizado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #d9fdd3; color: #075E54; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
 
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-overlay.aberto { display: flex; }
+  .modal-caixa { background: white; border-radius: 10px; padding: 20px; width: 100%; max-width: 360px; }
+  .modal-caixa h3 { margin: 0 0 4px 0; }
+  .modal-caixa label { display: block; font-size: 12px; color: #667781; margin-top: 12px; margin-bottom: 4px; font-weight: 600; }
+  .modal-caixa input, .modal-caixa select, .modal-caixa textarea { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; font-family: inherit; }
+  .modal-caixa textarea { resize: vertical; }
+  .aviso-modal { font-size: 11px; color: #8a6d00; background: #fff6da; padding: 8px; border-radius: 6px; margin-top: 14px; line-height: 1.4; }
+  .modal-botoes { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-botoes button { flex: 1; padding: 10px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+  .modal-botoes button.cancelar { background: #f0f2f5; color: #333; }
+  .modal-botoes button.confirmar { background: #25D366; color: white; }
+
   @media (max-width: 768px) {
     .container { position: relative; overflow: hidden; }
     .sidebar { width: 100%; position: absolute; inset: 0; z-index: 1; transition: transform 0.2s ease; }
@@ -1076,6 +1162,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <select id="seletorPortal" onchange="renderizarLista()">
           <option value="todos">Todos os números</option>
         </select>
+        <button class="btn-nova-conversa" onclick="abrirModalNovaConversa()">+ Nova conversa</button>
       </div>
       <button id="btnNotificacoes" class="btn-notificacoes" onclick="pedirPermissaoNotificacao()">🔔 Ativar notificações</button>
       <div class="abas-status">
@@ -1106,6 +1193,38 @@ const PAGINA_INBOX = `<!DOCTYPE html>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalNovaConversa">
+  <div class="modal-caixa">
+    <h3>Nova conversa</h3>
+    <label>Número do cliente (com código do país, só números)</label>
+    <input type="text" id="novoNumeroInput" placeholder="Ex: 5511999998888">
+    <label>Enviar a partir de</label>
+    <select id="novoPortalSelect"></select>
+
+    <label>Tipo de envio</label>
+    <select id="novoTipoEnvioSelect" onchange="atualizarTipoEnvioModal()">
+      <option value="livre">Mensagem livre (só funciona se já falou nas últimas 24h)</option>
+      <option value="template">Modelo aprovado (funciona com qualquer contato)</option>
+    </select>
+
+    <div id="blocoMensagemLivre">
+      <label>Mensagem</label>
+      <textarea id="novaMensagemInput" rows="3" placeholder="Escreva a primeira mensagem..."></textarea>
+    </div>
+
+    <div id="blocoTemplate" style="display:none;">
+      <label>Modelo</label>
+      <select id="novoTemplateSelect"></select>
+    </div>
+
+    <div class="aviso-modal" id="avisoModalEnvio">⚠️ Isso só funciona se esse número já falou com você nas últimas 24h. Pra números que nunca entraram em contato, escolha "Modelo aprovado" acima.</div>
+    <div class="modal-botoes">
+      <button class="cancelar" onclick="fecharModalNovaConversa()">Cancelar</button>
+      <button class="confirmar" onclick="enviarNovaConversa()">Iniciar conversa</button>
     </div>
   </div>
 </div>
@@ -1305,6 +1424,123 @@ function atualizarSeletorPortal() {
   if ([...select.options].some(o => o.value === selecionadoAntes)) {
     select.value = selecionadoAntes;
   }
+}
+
+// Descobre, a partir das conversas já existentes, qual phoneNumberId (ID de
+// verdade da Meta) corresponde a cada número de exibição — usado pra saber
+// de qual loja mandar uma conversa nova
+function obterMapaPortalParaPhoneNumberId() {
+  const mapa = {};
+  ultimaLista.forEach(c => {
+    if (!mapa[c.portal]) mapa[c.portal] = c.phoneNumberId;
+  });
+  return mapa;
+}
+
+let templatesDisponiveis = [];
+
+function abrirModalNovaConversa() {
+  const mapa = obterMapaPortalParaPhoneNumberId();
+  const select = document.getElementById('novoPortalSelect');
+  const entradas = Object.entries(mapa);
+
+  if (entradas.length === 0) {
+    alert('Ainda não há nenhum número com conversas pra escolher. Espere pelo menos uma mensagem chegar em algum dos seus números primeiro.');
+    return;
+  }
+
+  select.innerHTML = entradas.map(([portal, phoneNumberId]) =>
+    '<option value="' + escapeHtml(phoneNumberId) + '">' + escapeHtml(NOMES_LOJAS[portal] || portal) + '</option>'
+  ).join('');
+
+  document.getElementById('novoNumeroInput').value = '';
+  document.getElementById('novaMensagemInput').value = '';
+  document.getElementById('novoTipoEnvioSelect').value = 'livre';
+  atualizarTipoEnvioModal();
+
+  fetch('/api/templates', { headers: { 'x-admin-password': senha } })
+    .then(r => r.json())
+    .then(lista => {
+      templatesDisponiveis = lista;
+      const templateSelect = document.getElementById('novoTemplateSelect');
+      templateSelect.innerHTML = lista.map(t => '<option value="' + escapeHtml(t.nome) + '">' + escapeHtml(t.label) + '</option>').join('');
+    })
+    .catch(() => { templatesDisponiveis = []; });
+
+  document.getElementById('modalNovaConversa').classList.add('aberto');
+}
+
+function atualizarTipoEnvioModal() {
+  const tipo = document.getElementById('novoTipoEnvioSelect').value;
+  document.getElementById('blocoMensagemLivre').style.display = tipo === 'livre' ? 'block' : 'none';
+  document.getElementById('blocoTemplate').style.display = tipo === 'template' ? 'block' : 'none';
+  document.getElementById('avisoModalEnvio').textContent = tipo === 'livre'
+    ? '⚠️ Isso só funciona se esse número já falou com você nas últimas 24h. Pra números que nunca entraram em contato, escolha "Modelo aprovado" acima.'
+    : '✅ Modelos aprovados funcionam com qualquer contato, mesmo quem nunca falou com você.';
+}
+
+function fecharModalNovaConversa() {
+  document.getElementById('modalNovaConversa').classList.remove('aberto');
+}
+
+function enviarNovaConversa() {
+  const numero = document.getElementById('novoNumeroInput').value.trim().replace(/\\D/g, '');
+  const phoneNumberId = document.getElementById('novoPortalSelect').value;
+  const tipoEnvio = document.getElementById('novoTipoEnvioSelect').value;
+
+  if (!numero || !phoneNumberId) {
+    alert('Preenche o número e escolhe o portal.');
+    return;
+  }
+
+  if (tipoEnvio === 'template') {
+    const templateNome = document.getElementById('novoTemplateSelect').value;
+    if (!templateNome) {
+      alert('Escolhe um modelo.');
+      return;
+    }
+
+    fetch('/api/enviar-template', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+      body: JSON.stringify({ numero, phoneNumberId, templateNome, parametros: [] }),
+    })
+      .then(r => r.json())
+      .then(dados => {
+        if (dados.sucesso) {
+          fecharModalNovaConversa();
+          carregarConversas();
+          abrirConversa(numero, phoneNumberId, numero);
+        } else {
+          alert(dados.erro || 'Erro ao iniciar conversa.');
+        }
+      })
+      .catch(() => alert('Erro ao iniciar conversa'));
+    return;
+  }
+
+  const texto = document.getElementById('novaMensagemInput').value.trim();
+  if (!texto) {
+    alert('Escreve a mensagem.');
+    return;
+  }
+
+  fetch('/api/enviar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+    body: JSON.stringify({ numero, phoneNumberId, texto }),
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        fecharModalNovaConversa();
+        carregarConversas();
+        abrirConversa(numero, phoneNumberId, numero);
+      } else {
+        alert(dados.erro || 'Erro ao iniciar conversa.');
+      }
+    })
+    .catch(() => alert('Erro ao iniciar conversa'));
 }
 
 function renderizarLista() {
