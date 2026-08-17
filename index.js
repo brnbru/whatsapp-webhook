@@ -194,6 +194,21 @@ async function iniciarBanco() {
   console.log('Banco de dados pronto.');
 }
 
+// Descobre o número de exibição (ex: "5511912855054") a partir do phone_number_id
+// técnico da Meta, olhando outro contato já salvo que tenha vindo desse mesmo
+// número. Usado quando iniciamos uma conversa nova manualmente (a Meta não
+// manda o número de exibição nesse caso, só o phone_number_id).
+async function descobrirNumeroExibicao(phoneNumberId) {
+  if (!phoneNumberId) return null;
+  const r = await pool.query(
+    `SELECT numero_empresa_exibicao FROM contatos
+     WHERE phone_number_id = $1 AND numero_empresa_exibicao IS NOT NULL
+     LIMIT 1`,
+    [phoneNumberId]
+  );
+  return r.rows[0]?.numero_empresa_exibicao || null;
+}
+
 async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibicao) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   await pool.query(
@@ -825,12 +840,19 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
 
   try {
     await enviarMensagem(numero, texto, numeroEmpresa);
-    await garantirContato(numero, null, numeroEmpresa, null);
+    const numeroExibicao = await descobrirNumeroExibicao(numeroEmpresa);
+    await garantirContato(numero, null, numeroEmpresa, numeroExibicao);
+    await atualizarUltimoContato(numero, numeroEmpresa, Date.now());
     await salvarMensagem(numero, numeroEmpresa, 'empresa', texto);
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mensagem manual:', erro);
-    res.status(500).json({ erro: 'Falha ao enviar mensagem. Se esse cliente nunca falou com você (ou faz mais de 24h), a Meta exige uma mensagem de modelo aprovada pra iniciar contato.' });
+    let detalhe = 'Se esse cliente nunca falou com você (ou faz mais de 24h), a Meta exige uma mensagem de modelo aprovada pra iniciar contato.';
+    try {
+      const dadosErro = JSON.parse(erro.message);
+      detalhe = dadosErro?.error?.error_data?.details || dadosErro?.error?.message || detalhe;
+    } catch (e) { /* mantém mensagem padrão */ }
+    res.status(500).json({ erro: 'Falha ao enviar mensagem: ' + detalhe });
   }
 });
 
@@ -849,7 +871,9 @@ app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req,
   try {
     const mediaId = await subirMidiaParaMeta(arquivo.buffer, arquivo.mimetype, numeroEmpresa);
     await enviarMensagemMidia(numero, numeroEmpresa, tipo, mediaId, legenda, arquivo.originalname);
-    await garantirContato(numero, null, numeroEmpresa, null);
+    const numeroExibicao = await descobrirNumeroExibicao(numeroEmpresa);
+    await garantirContato(numero, null, numeroEmpresa, numeroExibicao);
+    await atualizarUltimoContato(numero, numeroEmpresa, Date.now());
     await salvarMensagem(numero, numeroEmpresa, 'empresa', legenda || '', {
       tipo,
       dados: arquivo.buffer,
@@ -859,7 +883,12 @@ app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req,
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mídia:', erro);
-    res.status(500).json({ erro: 'Falha ao enviar arquivo' });
+    let detalhe = '';
+    try {
+      const dadosErro = JSON.parse(erro.message);
+      detalhe = ': ' + (dadosErro?.error?.error_data?.details || dadosErro?.error?.message || '');
+    } catch (e) { /* mantém sem detalhe extra */ }
+    res.status(500).json({ erro: 'Falha ao enviar arquivo' + detalhe });
   }
 });
 
@@ -884,13 +913,20 @@ app.post('/api/enviar-template', checarSenha, async (req, res) => {
 
   try {
     await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, parametros || []);
-    await garantirContato(numero, null, numeroEmpresa, null);
+    const numeroExibicao = await descobrirNumeroExibicao(numeroEmpresa);
+    await garantirContato(numero, null, numeroEmpresa, numeroExibicao);
+    await atualizarUltimoContato(numero, numeroEmpresa, Date.now());
     const textoSalvo = '[Modelo: ' + template.label + ']' + (parametros?.length ? ' ' + parametros.join(', ') : '');
     await salvarMensagem(numero, numeroEmpresa, 'empresa', textoSalvo);
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar template:', erro);
-    res.status(500).json({ erro: 'Falha ao enviar modelo. Confira se ele já foi aprovado pela Meta.' });
+    let detalhe = 'Confira se ele já foi aprovado pela Meta.';
+    try {
+      const dadosErro = JSON.parse(erro.message);
+      detalhe = dadosErro?.error?.error_data?.details || dadosErro?.error?.message || detalhe;
+    } catch (e) { /* erro.message não era JSON, mantém a mensagem padrão */ }
+    res.status(500).json({ erro: 'Falha ao enviar modelo: ' + detalhe });
   }
 });
 
