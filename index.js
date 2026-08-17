@@ -105,9 +105,25 @@ const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
 // TEMPLATES APROVADOS — usados pra iniciar conversa com clientes que nunca
 // falaram com você (ou já faz mais de 24h). Precisam já estar aprovados no
 // WhatsApp Manager. Pra adicionar mais um, é só copiar o formato abaixo.
+//
+// "campos" é opcional: se o template tiver variáveis no corpo ({{1}}, {{2}}...),
+// liste-as aqui NA MESMA ORDEM que aparecem no modelo. Cada campo vira um
+// campo de texto na tela de "Nova conversa" da inbox.
 // ==========================================
 const TEMPLATES_DISPONIVEIS = [
   { nome: 'hello_world', idioma: 'en_US', parametros: [], label: 'hello_world (teste, sem variáveis)' },
+  {
+    nome: 'pacote_aguardando_retirada_',
+    idioma: 'en', // ⚠️ confirme no WhatsApp Manager (Editar modelo) se é 'en' ou 'en_US'.
+                  // Se der erro de "template not found" ao enviar, troque para 'en_US'.
+    label: 'Aviso: pacote aguardando retirada nos Correios',
+    campos: [
+      { chave: 'nome', rotulo: 'Nome do cliente' },
+      { chave: 'endereco', rotulo: 'Endereço da agência dos Correios' },
+      { chave: 'rastreio', rotulo: 'Código de rastreio' },
+      { chave: 'pedido', rotulo: 'Número do pedido' },
+    ],
+  },
 ];
 
 function pegarConfigLoja(numeroExibicao) {
@@ -1218,7 +1234,8 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 
     <div id="blocoTemplate" style="display:none;">
       <label>Modelo</label>
-      <select id="novoTemplateSelect"></select>
+      <select id="novoTemplateSelect" onchange="atualizarCamposTemplate()"></select>
+      <div id="camposTemplateDinamicos"></div>
     </div>
 
     <div class="aviso-modal" id="avisoModalEnvio">⚠️ Isso só funciona se esse número já falou com você nas últimas 24h. Pra números que nunca entraram em contato, escolha "Modelo aprovado" acima.</div>
@@ -1464,6 +1481,7 @@ function abrirModalNovaConversa() {
       templatesDisponiveis = lista;
       const templateSelect = document.getElementById('novoTemplateSelect');
       templateSelect.innerHTML = lista.map(t => '<option value="' + escapeHtml(t.nome) + '">' + escapeHtml(t.label) + '</option>').join('');
+      atualizarCamposTemplate();
     })
     .catch(() => { templatesDisponiveis = []; });
 
@@ -1483,6 +1501,25 @@ function fecharModalNovaConversa() {
   document.getElementById('modalNovaConversa').classList.remove('aberto');
 }
 
+function atualizarCamposTemplate() {
+  const nomeTemplate = document.getElementById('novoTemplateSelect').value;
+  const template = templatesDisponiveis.find(t => t.nome === nomeTemplate);
+  const container = document.getElementById('camposTemplateDinamicos');
+  container.innerHTML = '';
+
+  if (!template || !template.campos || template.campos.length === 0) return;
+
+  template.campos.forEach(campo => {
+    const label = document.createElement('label');
+    label.textContent = campo.rotulo;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'campoTemplate-' + campo.chave;
+    container.appendChild(label);
+    container.appendChild(input);
+  });
+}
+
 function enviarNovaConversa() {
   const numero = document.getElementById('novoNumeroInput').value.trim().replace(/\\D/g, '');
   const phoneNumberId = document.getElementById('novoPortalSelect').value;
@@ -1500,10 +1537,20 @@ function enviarNovaConversa() {
       return;
     }
 
+    const template = templatesDisponiveis.find(t => t.nome === templateNome);
+    const parametros = (template && template.campos ? template.campos : []).map(campo =>
+      document.getElementById('campoTemplate-' + campo.chave).value.trim()
+    );
+
+    if (template && template.campos && template.campos.some((c, i) => !parametros[i])) {
+      alert('Preenche todos os campos do modelo.');
+      return;
+    }
+
     fetch('/api/enviar-template', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
-      body: JSON.stringify({ numero, phoneNumberId, templateNome, parametros: [] }),
+      body: JSON.stringify({ numero, phoneNumberId, templateNome, parametros }),
     })
       .then(r => r.json())
       .then(dados => {
