@@ -108,6 +108,12 @@ const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
 // ==========================================
 const TEMPLATES_DISPONIVEIS = [
   { nome: 'hello_world', idioma: 'en_US', parametros: [], label: 'hello_world (teste, sem variáveis)' },
+  {
+    nome: 'status_pedido_atualizado',
+    idioma: 'pt_BR',
+    parametros: ['nome', 'pedido', 'status', 'rastreio'],
+    label: 'Status do pedido atualizado',
+  },
 ];
 
 function pegarConfigLoja(numeroExibicao) {
@@ -165,6 +171,15 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_dados BYTEA;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_mime TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_nome TEXT;`);
+  // ---- Suporte a reagir/responder mensagens (igual WhatsApp de verdade) ----
+  // wamid = o ID da mensagem no WhatsApp (necessário pra reagir e responder)
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS wamid TEXT;`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_mensagens_wamid ON mensagens(wamid);`);
+  // reacao_cliente/reacao_empresa: o emoji da reação de cada lado (só uma por vez, igual WhatsApp)
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_cliente TEXT;`);
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_empresa TEXT;`);
+  // resposta_para_id: se essa mensagem é uma resposta a outra, guarda o ID dela aqui
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS resposta_para_id INTEGER;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
@@ -191,11 +206,13 @@ async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibica
 }
 
 // Salva uma mensagem. `midia` é opcional: { tipo, dados (Buffer), mime, nome }
-async function salvarMensagem(numero, phoneNumberId, de, texto, midia) {
+// `extra` pode ter: wamid (ID da mensagem no WhatsApp) e respostaParaId (ID
+// interno da mensagem que está sendo respondida, se for uma resposta)
+async function salvarMensagem(numero, phoneNumberId, de, texto, midia, extra) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
-    `INSERT INTO mensagens (numero, phone_number_id, de, texto, hora, tipo, midia_dados, midia_mime, midia_nome)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    `INSERT INTO mensagens (numero, phone_number_id, de, texto, hora, tipo, midia_dados, midia_mime, midia_nome, wamid, resposta_para_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
     [
       numero,
       idEmpresa,
@@ -206,9 +223,31 @@ async function salvarMensagem(numero, phoneNumberId, de, texto, midia) {
       midia?.dados || null,
       midia?.mime || null,
       midia?.nome || null,
+      extra?.wamid || null,
+      extra?.respostaParaId || null,
     ]
   );
   return r.rows[0].id;
+}
+
+// Acha o ID interno de uma mensagem a partir do wamid (ID dela no WhatsApp)
+async function pegarIdPeloWamid(wamid) {
+  if (!wamid) return null;
+  const r = await pool.query(`SELECT id FROM mensagens WHERE wamid = $1 LIMIT 1`, [wamid]);
+  return r.rows[0]?.id || null;
+}
+
+// Guarda o wamid de uma mensagem depois que ela é enviada (a Meta só devolve
+// o ID depois do envio, então isso é preenchido em seguida)
+async function definirWamid(mensagemId, wamid) {
+  if (!wamid) return;
+  await pool.query(`UPDATE mensagens SET wamid = $1 WHERE id = $2`, [wamid, mensagemId]);
+}
+
+// Registra a reação de um lado (cliente ou empresa) numa mensagem, pelo wamid dela
+async function definirReacaoPorWamid(wamid, de, emoji) {
+  const coluna = de === 'cliente' ? 'reacao_cliente' : 'reacao_empresa';
+  await pool.query(`UPDATE mensagens SET ${coluna} = $1 WHERE wamid = $2`, [emoji || null, wamid]);
 }
 
 async function pegarEstadoContato(numero, phoneNumberId) {
@@ -376,6 +415,14 @@ app.post('/webhook', async (req, res) => {
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
     const phoneNumberId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
     const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
+    const wamidRecebido = mensagem.id || null;
+
+    // ---- Cliente reagiu a uma mensagem (com emoji) ----
+    // Isso não é uma "mensagem" de verdade, é só uma reação a algo que já existe
+    if (mensagem.type === 'reaction') {
+      await definirReacaoPorWamid(mensagem.reaction?.message_id, 'cliente', mensagem.reaction?.emoji || null);
+      return;
+    }
 
     await garantirContato(numeroCliente, nomeCliente, phoneNumberId, numeroEmpresaExibicao);
     const estado = await pegarEstadoContato(numeroCliente, phoneNumberId);
@@ -383,15 +430,18 @@ app.post('/webhook', async (req, res) => {
     const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
     const msg = configLoja.mensagens;
 
+    // Se o cliente respondeu ("citou") uma mensagem específica, acha o ID dela aqui
+    const respostaParaId = mensagem.context?.id ? await pegarIdPeloWamid(mensagem.context.id) : null;
+
     // ---- Contato bloqueado: só guarda a mensagem, não responde nada automaticamente ----
     if (estado?.bloqueado) {
       if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
-        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${mensagem.interactive.button_reply.title}`);
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${mensagem.interactive.button_reply.title}`, null, { wamid: wamidRecebido, respostaParaId });
       } else if (TIPOS_DE_MIDIA.includes(mensagem.type)) {
         const campoMidia = mensagem[mensagem.type] || {};
-        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', campoMidia.caption || legendaPadraoPorTipo(mensagem.type));
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', campoMidia.caption || legendaPadraoPorTipo(mensagem.type), null, { wamid: wamidRecebido, respostaParaId });
       } else {
-        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']');
+        await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']', null, { wamid: wamidRecebido, respostaParaId });
       }
       return;
     }
@@ -401,7 +451,7 @@ app.post('/webhook', async (req, res) => {
       const botaoId = mensagem.interactive.button_reply.id;
       const botaoTitulo = mensagem.interactive.button_reply.title;
 
-      await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${botaoTitulo}`);
+      await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${botaoTitulo}`, null, { wamid: wamidRecebido, respostaParaId });
       notificarTodosPorPush({
         title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
         body: `Selecionou: ${botaoTitulo}`,
@@ -445,7 +495,7 @@ app.post('/webhook', async (req, res) => {
       textoRecebido = mensagem.text?.body || '[mensagem sem texto: ' + mensagem.type + ']';
     }
 
-    await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido, midiaRecebida);
+    await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', textoRecebido, midiaRecebida, { wamid: wamidRecebido, respostaParaId });
     notificarTodosPorPush({
       title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
       body: textoRecebido || legendaPadraoPorTipo(mensagem.type),
@@ -513,8 +563,16 @@ async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa,
 // ==========================================
 // Funções que chamam a API da Meta para enviar mensagens
 // ==========================================
-async function enviarMensagem(para, texto, numeroEmpresa) {
+async function enviarMensagem(para, texto, numeroEmpresa, respostaWamid) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
+
+  const corpo = {
+    messaging_product: 'whatsapp',
+    to: para,
+    type: 'text',
+    text: { body: texto },
+  };
+  if (respostaWamid) corpo.context = { message_id: respostaWamid };
 
   const resposta = await fetch(url, {
     method: 'POST',
@@ -522,12 +580,7 @@ async function enviarMensagem(para, texto, numeroEmpresa) {
       'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: para,
-      type: 'text',
-      text: { body: texto },
-    }),
+    body: JSON.stringify(corpo),
   });
 
   const dados = await resposta.json();
@@ -577,12 +630,20 @@ async function enviarBotoes(para, corpo, botoes, numeroEmpresa) {
 }
 
 // Envia uma mensagem de mídia (foto, vídeo, áudio ou documento) já enviada pra Meta
-async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, nomeArquivo) {
+async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, nomeArquivo, respostaWamid) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
   const corpoMidia = { id: mediaId };
   if (legenda && (tipo === 'image' || tipo === 'video' || tipo === 'document')) corpoMidia.caption = legenda;
   if (tipo === 'document' && nomeArquivo) corpoMidia.filename = nomeArquivo;
+
+  const corpo = {
+    messaging_product: 'whatsapp',
+    to: para,
+    type: tipo,
+    [tipo]: corpoMidia,
+  };
+  if (respostaWamid) corpo.context = { message_id: respostaWamid };
 
   const resposta = await fetch(url, {
     method: 'POST',
@@ -590,12 +651,7 @@ async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, 
       'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: para,
-      type: tipo,
-      [tipo]: corpoMidia,
-    }),
+    body: JSON.stringify(corpo),
   });
 
   const dados = await resposta.json();
@@ -608,13 +664,52 @@ async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, 
   return dados;
 }
 
-// Envia uma mensagem de TEMPLATE aprovado — o único jeito de iniciar contato
-// com alguém que nunca falou com você (ou que já passou de 24h)
-async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, parametros) {
+// Envia uma REAÇÃO (emoji) a uma mensagem específica, pelo wamid dela
+async function enviarReacao(para, numeroEmpresa, wamidAlvo, emoji) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
-  const components = (parametros && parametros.length > 0)
-    ? [{ type: 'body', parameters: parametros.map(p => ({ type: 'text', text: p })) }]
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: para,
+      type: 'reaction',
+      reaction: { message_id: wamidAlvo, emoji: emoji || '' },
+    }),
+  });
+
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    console.error('Erro ao enviar reação:', dados);
+    throw new Error(JSON.stringify(dados));
+  } else {
+    console.log('Reação enviada para', para);
+  }
+  return dados;
+}
+
+
+// Envia uma mensagem de TEMPLATE aprovado — o único jeito de iniciar contato
+// com alguém que nunca falou com você (ou que já passou de 24h)
+// `valoresNomeados` é um objeto tipo { nome: 'João', pedido: '1234' } quando o
+// template usa variáveis com nome (ex: {{nome}}). Deixa null/undefined pra
+// templates sem variável nenhuma (como o hello_world).
+async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, chavesParametros, valoresNomeados) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
+
+  const components = (chavesParametros && chavesParametros.length > 0)
+    ? [{
+        type: 'body',
+        parameters: chavesParametros.map(chave => ({
+          type: 'text',
+          parameter_name: chave,
+          text: String(valoresNomeados?.[chave] ?? ''),
+        })),
+      }]
     : [];
 
   const resposta = await fetch(url, {
@@ -751,7 +846,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
     }
 
     const msgs = await pool.query(
-      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome FROM mensagens
+      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome, reacao_cliente, reacao_empresa, resposta_para_id FROM mensagens
        WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
       [numero, phoneNumberId]
     );
@@ -768,6 +863,9 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
         tipo: m.tipo || 'texto',
         midiaMime: m.midia_mime,
         midiaNome: m.midia_nome,
+        reacaoCliente: m.reacao_cliente,
+        reacaoEmpresa: m.reacao_empresa,
+        respostaParaId: m.resposta_para_id,
       })),
     });
   } catch (erro) {
@@ -800,7 +898,7 @@ app.get('/api/midia/:id', checarSenha, async (req, res) => {
 // Envia uma resposta manual de TEXTO para uma conversa (cliente + número da empresa)
 // Também é usada pra INICIAR uma conversa nova (o contato ainda pode nem existir no banco)
 app.post('/api/enviar', checarSenha, async (req, res) => {
-  const { numero, phoneNumberId, texto } = req.body;
+  const { numero, phoneNumberId, texto, respostaParaId } = req.body;
   if (!numero || !texto) {
     return res.status(400).json({ erro: 'Preencha número e texto' });
   }
@@ -808,9 +906,11 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
 
   try {
-    await enviarMensagem(numero, texto, numeroEmpresa);
+    const wamidResposta = respostaParaId ? await pegarWamidPeloId(respostaParaId) : null;
+    const dadosEnvio = await enviarMensagem(numero, texto, numeroEmpresa, wamidResposta);
     await garantirContato(numero, null, numeroEmpresa, null);
-    await salvarMensagem(numero, numeroEmpresa, 'empresa', texto);
+    const idSalvo = await salvarMensagem(numero, numeroEmpresa, 'empresa', texto, null, { respostaParaId });
+    await definirWamid(idSalvo, dadosEnvio?.messages?.[0]?.id);
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mensagem manual:', erro);
@@ -820,7 +920,7 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
 
 // Envia um ARQUIVO (foto, vídeo, áudio ou documento) pra uma conversa
 app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req, res) => {
-  const { numero, phoneNumberId, legenda } = req.body;
+  const { numero, phoneNumberId, legenda, respostaParaId } = req.body;
   const arquivo = req.file;
 
   if (!numero || !arquivo) {
@@ -831,21 +931,53 @@ app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req,
   const tipo = tipoWhatsAppPorMime(arquivo.mimetype);
 
   try {
+    const wamidResposta = respostaParaId ? await pegarWamidPeloId(respostaParaId) : null;
     const mediaId = await subirMidiaParaMeta(arquivo.buffer, arquivo.mimetype, numeroEmpresa);
-    await enviarMensagemMidia(numero, numeroEmpresa, tipo, mediaId, legenda, arquivo.originalname);
+    const dadosEnvio = await enviarMensagemMidia(numero, numeroEmpresa, tipo, mediaId, legenda, arquivo.originalname, wamidResposta);
     await garantirContato(numero, null, numeroEmpresa, null);
-    await salvarMensagem(numero, numeroEmpresa, 'empresa', legenda || '', {
+    const idSalvo = await salvarMensagem(numero, numeroEmpresa, 'empresa', legenda || '', {
       tipo,
       dados: arquivo.buffer,
       mime: arquivo.mimetype,
       nome: arquivo.originalname,
-    });
+    }, { respostaParaId });
+    await definirWamid(idSalvo, dadosEnvio?.messages?.[0]?.id);
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao enviar mídia:', erro);
     res.status(500).json({ erro: 'Falha ao enviar arquivo' });
   }
 });
+
+// Envia uma reação (emoji) a uma mensagem específica
+app.post('/api/reagir', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId, mensagemId, emoji } = req.body;
+  if (!numero || !mensagemId) {
+    return res.status(400).json({ erro: 'Faltou número ou mensagem' });
+  }
+
+  const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
+
+  try {
+    const wamidAlvo = await pegarWamidPeloId(mensagemId);
+    if (!wamidAlvo) {
+      return res.status(400).json({ erro: 'Essa mensagem ainda não tem um ID do WhatsApp (tenta de novo em alguns segundos)' });
+    }
+    await enviarReacao(numero, numeroEmpresa, wamidAlvo, emoji);
+    await pool.query(`UPDATE mensagens SET reacao_empresa = $1 WHERE id = $2`, [emoji || null, mensagemId]);
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao reagir:', erro);
+    res.status(500).json({ erro: 'Falha ao reagir à mensagem' });
+  }
+});
+
+// Adiciona um helper de leitura de wamid pelo id interno (usado ali em cima)
+async function pegarWamidPeloId(id) {
+  if (!id) return null;
+  const r = await pool.query(`SELECT wamid FROM mensagens WHERE id = $1`, [id]);
+  return r.rows[0]?.wamid || null;
+}
 
 // Lista os templates aprovados disponíveis pra iniciar conversa
 app.get('/api/templates', checarSenha, (req, res) => {
@@ -854,7 +986,7 @@ app.get('/api/templates', checarSenha, (req, res) => {
 
 // Envia um TEMPLATE aprovado — funciona mesmo com quem nunca falou com você
 app.post('/api/enviar-template', checarSenha, async (req, res) => {
-  const { numero, phoneNumberId, templateNome, parametros } = req.body;
+  const { numero, phoneNumberId, templateNome, valores } = req.body;
   if (!numero || !templateNome) {
     return res.status(400).json({ erro: 'Preencha número e escolha o modelo' });
   }
@@ -864,12 +996,18 @@ app.post('/api/enviar-template', checarSenha, async (req, res) => {
     return res.status(400).json({ erro: 'Modelo não encontrado' });
   }
 
+  const faltando = template.parametros.filter(chave => !valores?.[chave]);
+  if (faltando.length > 0) {
+    return res.status(400).json({ erro: 'Preencha os campos: ' + faltando.join(', ') });
+  }
+
   const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
 
   try {
-    await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, parametros || []);
+    await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, template.parametros, valores);
     await garantirContato(numero, null, numeroEmpresa, null);
-    const textoSalvo = '[Modelo: ' + template.label + ']' + (parametros?.length ? ' ' + parametros.join(', ') : '');
+    const resumo = template.parametros.map(chave => chave + ': ' + valores[chave]).join(' | ');
+    const textoSalvo = '[Modelo: ' + template.label + ']' + (resumo ? ' ' + resumo : '');
     await salvarMensagem(numero, numeroEmpresa, 'empresa', textoSalvo);
     res.json({ sucesso: true });
   } catch (erro) {
@@ -1103,21 +1241,37 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .aviso-bloqueado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #fde2e2; color: #b71c1c; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
   .conversa-item .selo-bloqueado { font-size: 11px; color: #b71c1c; background: #fde2e2; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; margin-left: 4px; }
   .mensagens { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
-  .msg { max-width: 65%; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
-  .msg.cliente { background: white; margin-right: auto; }
-  .msg.empresa { background: #d9fdd3; margin-left: auto; }
-  .msg .hora { font-size: 11px; color: #999; margin-top: 4px; text-align: right; }
+  .msg-linha { display: flex; margin-bottom: 10px; }
+  .msg-linha.cliente { justify-content: flex-start; }
+  .msg-linha.empresa { justify-content: flex-end; }
+  .msg { max-width: 65%; padding: 6px 9px 8px 9px; border-radius: 8px; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.08); }
+  .msg.cliente { background: white; border-top-left-radius: 2px; }
+  .msg.empresa { background: #d9fdd3; border-top-right-radius: 2px; }
+  .msg .hora { font-size: 11px; color: #999; margin-top: 2px; text-align: right; }
   .msg img, .msg video { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 4px; }
   .msg audio { display: block; margin-bottom: 4px; max-width: 100%; }
   .msg .link-arquivo { display: inline-flex; align-items: center; gap: 6px; color: #075E54; font-weight: 600; text-decoration: none; }
-  .enviar-area { display: flex; align-items: center; padding: 10px; background: #f0f2f5; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; }
-  .enviar-area input { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #ccc; font-size: 16px; min-width: 0; }
+  .msg-citacao { background: rgba(0,0,0,0.06); border-left: 3px solid #075E54; border-radius: 6px; padding: 5px 8px; margin-bottom: 5px; font-size: 12.5px; color: #555; cursor: pointer; max-height: 44px; overflow: hidden; }
+  .msg-citacao .citacao-nome { font-weight: 700; color: #075E54; }
+  .msg-acoes { position: absolute; top: -14px; right: 4px; display: none; gap: 2px; background: white; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.2); padding: 2px 4px; }
+  .msg:hover .msg-acoes { display: flex; }
+  .msg-acoes button { background: none; border: none; cursor: pointer; font-size: 14px; padding: 2px 4px; line-height: 1; }
+  .msg-reacoes { position: absolute; bottom: -10px; right: 6px; background: white; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.2); padding: 1px 5px; font-size: 12px; display: flex; gap: 2px; }
+  .enviar-area { display: flex; align-items: flex-end; padding: 10px; background: #f0f2f5; gap: 8px; flex-shrink: 0; position: sticky; bottom: 0; }
+  .enviar-area textarea { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #ccc; font-size: 16px; min-width: 0; font-family: inherit; resize: none; max-height: 120px; line-height: 1.3; }
   .enviar-area button { padding: 10px 20px; background: #25D366; color: white; border: none; border-radius: 20px; cursor: pointer; flex-shrink: 0; }
-  .btn-emoji, .btn-anexo { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 2px; flex-shrink: 0; line-height: 1; }
+  .btn-emoji, .btn-anexo { background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px 2px; flex-shrink: 0; line-height: 1; }
   .painel-emoji { position: absolute; bottom: 62px; right: 10px; background: white; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.15); padding: 8px; display: none; grid-template-columns: repeat(6, 1fr); gap: 4px; z-index: 20; }
   .painel-emoji.aberto { display: grid; }
   .painel-emoji span { font-size: 22px; cursor: pointer; text-align: center; padding: 4px; border-radius: 6px; }
   .painel-emoji span:hover { background: #f0f2f5; }
+  #painelReacao { grid-template-columns: repeat(6, 1fr); bottom: auto; right: auto; }
+  .barra-respondendo { display: flex; align-items: center; justify-content: space-between; background: #f0f2f5; border-left: 4px solid #075E54; border-radius: 6px; padding: 6px 10px; margin: 0 10px 6px 10px; }
+  .barra-respondendo-titulo { font-size: 11px; font-weight: 700; color: #075E54; }
+  .barra-respondendo-texto { font-size: 12.5px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .barra-respondendo-fechar { background: none; border: none; cursor: pointer; font-size: 15px; color: #667781; }
+  .modal-previa-midia { max-width: 420px; }
+  .modal-previa-midia img, .modal-previa-midia video { max-width: 100%; max-height: 320px; border-radius: 8px; display: block; margin: 0 auto; }
   .vazio { padding: 40px; text-align: center; color: #999; }
   .erro { color: #d32f2f; font-size: 13px; margin-top: 6px; }
   .badge-finalizado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #d9fdd3; color: #075E54; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
@@ -1184,14 +1338,35 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <div class="mensagens" id="mensagensArea"></div>
         <div style="position:relative;">
           <div class="painel-emoji" id="painelEmoji"></div>
-          <input type="file" id="inputArquivo" style="display:none" onchange="enviarArquivoSelecionado()">
+          <div class="painel-emoji" id="painelReacao"></div>
+          <div class="barra-respondendo" id="barraRespondendo" style="display:none;">
+            <div class="barra-respondendo-conteudo">
+              <div class="barra-respondendo-titulo">Respondendo</div>
+              <div class="barra-respondendo-texto" id="barraRespondendoTexto"></div>
+            </div>
+            <button class="barra-respondendo-fechar" onclick="cancelarResposta()">✕</button>
+          </div>
+          <input type="file" id="inputArquivo" style="display:none" onchange="arquivoSelecionadoParaPreview()">
           <div class="enviar-area">
             <button class="btn-anexo" onclick="document.getElementById('inputArquivo').click()" title="Anexar arquivo">📎</button>
             <button class="btn-emoji" onclick="alternarPainelEmoji()">😊</button>
-            <input type="text" id="textoResposta" placeholder="Digite uma mensagem" onkeydown="if(event.key==='Enter') enviarResposta()">
+            <textarea id="textoResposta" rows="1" placeholder="Digite uma mensagem" onkeydown="tratarTeclaTexto(event)" oninput="autoRedimensionarTextarea(this)"></textarea>
             <button onclick="enviarResposta()">Enviar</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalPreviaMidia">
+    <div class="modal-caixa modal-previa-midia">
+      <h3>Enviar arquivo</h3>
+      <div id="previaMidiaConteudo"></div>
+      <label>Legenda (opcional)</label>
+      <textarea id="legendaMidiaInput" rows="2" placeholder="Escreva uma legenda..."></textarea>
+      <div class="modal-botoes">
+        <button class="cancelar" onclick="cancelarPreviaMidia()">Cancelar</button>
+        <button class="confirmar" onclick="confirmarEnvioMidia()">Enviar</button>
       </div>
     </div>
   </div>
@@ -1218,7 +1393,8 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 
     <div id="blocoTemplate" style="display:none;">
       <label>Modelo</label>
-      <select id="novoTemplateSelect"></select>
+      <select id="novoTemplateSelect" onchange="renderizarParametrosTemplate()"></select>
+      <div id="blocoParametrosTemplate"></div>
     </div>
 
     <div class="aviso-modal" id="avisoModalEnvio">⚠️ Isso só funciona se esse número já falou com você nas últimas 24h. Pra números que nunca entraram em contato, escolha "Modelo aprovado" acima.</div>
@@ -1464,10 +1640,31 @@ function abrirModalNovaConversa() {
       templatesDisponiveis = lista;
       const templateSelect = document.getElementById('novoTemplateSelect');
       templateSelect.innerHTML = lista.map(t => '<option value="' + escapeHtml(t.nome) + '">' + escapeHtml(t.label) + '</option>').join('');
+      renderizarParametrosTemplate();
     })
     .catch(() => { templatesDisponiveis = []; });
 
   document.getElementById('modalNovaConversa').classList.add('aberto');
+}
+
+// Mostra um campo de texto pra cada variável do template escolhido (ex: nome, pedido, status...)
+function renderizarParametrosTemplate() {
+  const nomeSelecionado = document.getElementById('novoTemplateSelect').value;
+  const template = templatesDisponiveis.find(t => t.nome === nomeSelecionado);
+  const container = document.getElementById('blocoParametrosTemplate');
+  container.innerHTML = '';
+  if (!template || template.parametros.length === 0) return;
+
+  template.parametros.forEach(chave => {
+    const label = document.createElement('label');
+    label.textContent = chave.charAt(0).toUpperCase() + chave.slice(1);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'paramTemplate_' + chave;
+    input.placeholder = 'Valor de ' + chave;
+    container.appendChild(label);
+    container.appendChild(input);
+  });
 }
 
 function atualizarTipoEnvioModal() {
@@ -1495,15 +1692,28 @@ function enviarNovaConversa() {
 
   if (tipoEnvio === 'template') {
     const templateNome = document.getElementById('novoTemplateSelect').value;
-    if (!templateNome) {
+    const template = templatesDisponiveis.find(t => t.nome === templateNome);
+    if (!templateNome || !template) {
       alert('Escolhe um modelo.');
+      return;
+    }
+
+    const valores = {};
+    let faltouAlgum = false;
+    template.parametros.forEach(chave => {
+      const valor = (document.getElementById('paramTemplate_' + chave)?.value || '').trim();
+      if (!valor) faltouAlgum = true;
+      valores[chave] = valor;
+    });
+    if (faltouAlgum) {
+      alert('Preenche todos os campos do modelo.');
       return;
     }
 
     fetch('/api/enviar-template', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
-      body: JSON.stringify({ numero, phoneNumberId, templateNome, parametros: [] }),
+      body: JSON.stringify({ numero, phoneNumberId, templateNome, valores }),
     })
       .then(r => r.json())
       .then(dados => {
@@ -1653,6 +1863,20 @@ function atualizarBotaoBloqueio() {
   btn.classList.toggle('ativo', contatoBloqueado);
 }
 
+let mensagensCarregadas = []; // cache da conversa aberta, usado pra achar a mensagem citada numa resposta
+let respostaAtivaId = null;   // id da mensagem que está sendo respondida (barra "Respondendo")
+
+function textoResumoMensagem(m) {
+  if (!m) return '';
+  if (m.tipo && m.tipo !== 'texto') return legendaResumoTipo(m.tipo) + (m.texto ? ' ' + m.texto : '');
+  return m.texto || '';
+}
+
+function legendaResumoTipo(tipo) {
+  const mapa = { image: '📷 Foto', video: '🎥 Vídeo', audio: '🎵 Áudio', document: '📎 Documento', sticker: '😀 Figurinha' };
+  return mapa[tipo] || '';
+}
+
 function atualizarMensagensSeAberta() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
   fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), { headers: { 'x-admin-password': senha } })
@@ -1660,12 +1884,44 @@ function atualizarMensagensSeAberta() {
     .then(dados => {
       contatoBloqueado = !!dados.bloqueado;
       atualizarBotaoBloqueio();
+      mensagensCarregadas = dados.mensagens;
 
       const area = document.getElementById('mensagensArea');
+      const rolarParaFinal = (area.scrollTop + area.clientHeight >= area.scrollHeight - 40);
       area.innerHTML = '';
+
       dados.mensagens.forEach(m => {
+        const linha = document.createElement('div');
+        linha.className = 'msg-linha ' + m.de;
+
         const div = document.createElement('div');
         div.className = 'msg ' + m.de;
+
+        // Botões de ação (responder / reagir), aparecem ao passar o mouse
+        const acoes = document.createElement('div');
+        acoes.className = 'msg-acoes';
+        const btnResponder = document.createElement('button');
+        btnResponder.textContent = '↩️';
+        btnResponder.title = 'Responder';
+        btnResponder.onclick = (ev) => { ev.stopPropagation(); responderMensagem(m.id); };
+        const btnReagir = document.createElement('button');
+        btnReagir.textContent = '😊';
+        btnReagir.title = 'Reagir';
+        btnReagir.onclick = (ev) => { ev.stopPropagation(); abrirPainelReacao(m.id, ev); };
+        acoes.appendChild(btnResponder);
+        acoes.appendChild(btnReagir);
+        div.appendChild(acoes);
+
+        // Citação da mensagem original, se essa for uma resposta
+        if (m.respostaParaId) {
+          const original = mensagensCarregadas.find(x => x.id === m.respostaParaId);
+          const citacao = document.createElement('div');
+          citacao.className = 'msg-citacao';
+          citacao.innerHTML = '<div class="citacao-nome">' + (original ? (original.de === 'cliente' ? 'Cliente' : 'Você') : 'Mensagem') + '</div>' +
+            escapeHtml(textoResumoMensagem(original).slice(0, 120));
+          citacao.onclick = () => rolarAteMensagem(m.respostaParaId);
+          div.appendChild(citacao);
+        }
 
         if (m.tipo && m.tipo !== 'texto') {
           div.appendChild(elementoMidia(m));
@@ -1685,7 +1941,18 @@ function atualizarMensagensSeAberta() {
         horaDiv.textContent = new Date(m.hora).toLocaleString('pt-BR');
         div.appendChild(horaDiv);
 
-        area.appendChild(div);
+        // Reações (do cliente e/ou da empresa) num selinho no canto da bolha
+        if (m.reacaoCliente || m.reacaoEmpresa) {
+          const reacoes = document.createElement('div');
+          reacoes.className = 'msg-reacoes';
+          if (m.reacaoCliente) reacoes.appendChild(document.createTextNode(m.reacaoCliente));
+          if (m.reacaoEmpresa) reacoes.appendChild(document.createTextNode(m.reacaoEmpresa));
+          div.appendChild(reacoes);
+        }
+
+        div.id = 'msg-' + m.id;
+        linha.appendChild(div);
+        area.appendChild(linha);
       });
       if (dados.bloqueado) {
         const aviso = document.createElement('div');
@@ -1699,11 +1966,12 @@ function atualizarMensagensSeAberta() {
         badge.textContent = '✅ Atendimento finalizado';
         area.appendChild(badge);
       }
-      area.scrollTop = area.scrollHeight;
+      if (rolarParaFinal) area.scrollTop = area.scrollHeight;
     });
 }
 
 const EMOJIS_COMUNS = ['😀','😂','😊','😍','👍','🙏','❤️','🎉','😉','😢','😮','🔥','✅','❌','⏰','📦','💳','🙌','😅','🤔'];
+const EMOJIS_REACAO = ['👍','❤️','😂','😮','😢','🙏'];
 
 function alternarPainelEmoji() {
   const painel = document.getElementById('painelEmoji');
@@ -1722,6 +1990,81 @@ function inserirEmoji(emoji) {
   const input = document.getElementById('textoResposta');
   input.value += emoji;
   input.focus();
+  autoRedimensionarTextarea(input);
+}
+
+// Enter manda a mensagem; Shift+Enter quebra linha (igual WhatsApp)
+function tratarTeclaTexto(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    enviarResposta();
+  }
+}
+
+// Deixa a caixa de texto crescer conforme o usuário digita várias linhas
+function autoRedimensionarTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ---- Responder mensagem específica ----
+function responderMensagem(mensagemId) {
+  const original = mensagensCarregadas.find(m => m.id === mensagemId);
+  if (!original) return;
+  respostaAtivaId = mensagemId;
+  document.getElementById('barraRespondendoTexto').textContent = textoResumoMensagem(original);
+  document.getElementById('barraRespondendo').style.display = 'flex';
+  document.getElementById('textoResposta').focus();
+}
+
+function cancelarResposta() {
+  respostaAtivaId = null;
+  document.getElementById('barraRespondendo').style.display = 'none';
+}
+
+function rolarAteMensagem(mensagemId) {
+  const el = document.getElementById('msg-' + mensagemId);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ---- Reagir a uma mensagem ----
+let mensagemParaReagir = null;
+
+function abrirPainelReacao(mensagemId, event) {
+  mensagemParaReagir = mensagemId;
+  const painel = document.getElementById('painelReacao');
+  painel.innerHTML = '';
+  EMOJIS_REACAO.forEach(e => {
+    const span = document.createElement('span');
+    span.textContent = e;
+    span.onclick = () => reagirMensagem(e);
+    painel.appendChild(span);
+  });
+
+  const botao = event.currentTarget;
+  const areaEnvio = document.querySelector('.enviar-area').getBoundingClientRect();
+  const posicaoBotao = botao.getBoundingClientRect();
+  painel.style.left = Math.max(10, posicaoBotao.left - areaEnvio.left - 100) + 'px';
+  painel.classList.add('aberto');
+}
+
+function reagirMensagem(emoji) {
+  const painel = document.getElementById('painelReacao');
+  painel.classList.remove('aberto');
+  if (!mensagemParaReagir || !numeroAtivo || !phoneNumberIdAtivo) return;
+
+  fetch('/api/reagir', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+    body: JSON.stringify({ numero: numeroAtivo, phoneNumberId: phoneNumberIdAtivo, mensagemId: mensagemParaReagir, emoji }),
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) atualizarMensagensSeAberta();
+      else alert(dados.erro || 'Erro ao reagir');
+    })
+    .catch(() => alert('Erro ao reagir'))
+    .finally(() => { mensagemParaReagir = null; });
 }
 
 function enviarResposta() {
@@ -1733,30 +2076,71 @@ function enviarResposta() {
   fetch('/api/enviar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
-    body: JSON.stringify({ numero: numeroAtivo, phoneNumberId: phoneNumberIdAtivo, texto }),
+    body: JSON.stringify({ numero: numeroAtivo, phoneNumberId: phoneNumberIdAtivo, texto, respostaParaId: respostaAtivaId }),
   })
     .then(r => r.json())
     .then(() => {
       input.value = '';
+      autoRedimensionarTextarea(input);
+      cancelarResposta();
       atualizarMensagensSeAberta();
     })
     .catch(() => alert('Erro ao enviar mensagem'));
 }
 
-// Envia o arquivo escolhido no seletor (📎). Usa o texto já digitado como legenda.
-function enviarArquivoSelecionado() {
+// ---- Prévia de mídia antes de enviar (igual WhatsApp: escolhe, vê, confirma) ----
+let arquivoParaEnviar = null;
+
+function arquivoSelecionadoParaPreview() {
   const inputArquivo = document.getElementById('inputArquivo');
   const arquivo = inputArquivo.files[0];
-  if (!arquivo || !numeroAtivo || !phoneNumberIdAtivo) return;
+  if (!arquivo) return;
+  arquivoParaEnviar = arquivo;
 
-  const inputTexto = document.getElementById('textoResposta');
-  const legenda = inputTexto.value.trim();
+  const conteudo = document.getElementById('previaMidiaConteudo');
+  conteudo.innerHTML = '';
+
+  if (arquivo.type.startsWith('image/')) {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(arquivo);
+    conteudo.appendChild(img);
+  } else if (arquivo.type.startsWith('video/')) {
+    const video = document.createElement('video');
+    video.src = URL.createObjectURL(arquivo);
+    video.controls = true;
+    conteudo.appendChild(video);
+  } else if (arquivo.type.startsWith('audio/')) {
+    const audio = document.createElement('audio');
+    audio.src = URL.createObjectURL(arquivo);
+    audio.controls = true;
+    conteudo.appendChild(audio);
+  } else {
+    const p = document.createElement('div');
+    p.textContent = '📎 ' + arquivo.name;
+    conteudo.appendChild(p);
+  }
+
+  document.getElementById('legendaMidiaInput').value = '';
+  document.getElementById('modalPreviaMidia').classList.add('aberto');
+}
+
+function cancelarPreviaMidia() {
+  document.getElementById('modalPreviaMidia').classList.remove('aberto');
+  document.getElementById('inputArquivo').value = '';
+  arquivoParaEnviar = null;
+}
+
+function confirmarEnvioMidia() {
+  if (!arquivoParaEnviar || !numeroAtivo || !phoneNumberIdAtivo) return;
+
+  const legenda = document.getElementById('legendaMidiaInput').value.trim();
 
   const form = new FormData();
   form.append('numero', numeroAtivo);
   form.append('phoneNumberId', phoneNumberIdAtivo);
   form.append('legenda', legenda);
-  form.append('arquivo', arquivo);
+  form.append('arquivo', arquivoParaEnviar);
+  if (respostaAtivaId) form.append('respostaParaId', respostaAtivaId);
 
   fetch('/api/enviar-midia', {
     method: 'POST',
@@ -1766,8 +2150,8 @@ function enviarArquivoSelecionado() {
     .then(r => r.json())
     .then(dados => {
       if (dados.sucesso) {
-        inputTexto.value = '';
-        inputArquivo.value = '';
+        cancelarPreviaMidia();
+        cancelarResposta();
         atualizarMensagensSeAberta();
       } else {
         alert(dados.erro || 'Erro ao enviar arquivo');
