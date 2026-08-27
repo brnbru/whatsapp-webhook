@@ -86,12 +86,12 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
 
   // ---- LojaSatisfyer ------------------------------------------------------
   '5511922197120': {
-    nomeEmpresa: 'LojaSatisfyer',
+    nomeEmpresa: 'Satisfeel',
     mensagens: {
-      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
+      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a Satisfeel.',
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@satisfeel.com.br\n\nOu preencha o formulário abaixo:\nhttps://www.satisfeel.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
