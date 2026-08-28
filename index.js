@@ -86,12 +86,12 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
 
   // ---- LojaSatisfyer ------------------------------------------------------
   '5511922197120': {
-    nomeEmpresa: 'Satisfeel',
+    nomeEmpresa: 'LojaSatisfyer',
     mensagens: {
-      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a Satisfeel.',
+      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@satisfeel.com.br\n\nOu preencha o formulário abaixo:\nhttps://www.satisfeel.com.br/suporte-ao-cliente/',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
@@ -446,6 +446,10 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
+    // Marca como "lida" (visto azul) — só chega aqui se NÃO estiver bloqueado,
+    // porque contato bloqueado já retornou (return) lá em cima
+    await marcarComoLida(wamidRecebido, numeroEmpresa);
+
     // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
       const botaoId = mensagem.interactive.button_reply.id;
@@ -690,6 +694,33 @@ async function enviarReacao(para, numeroEmpresa, wamidAlvo, emoji) {
     console.log('Reação enviada para', para);
   }
   return dados;
+}
+
+// Marca uma mensagem do cliente como "lida" — é isso que faz o visto azulzinho
+// aparecer no WhatsApp dele. NUNCA chamar isso pra contato bloqueado: é
+// exatamente a chamada que a gente quer pular pra parecer que não foi visto.
+async function marcarComoLida(wamid, numeroEmpresa) {
+  if (!wamid) return;
+  try {
+    const resposta = await fetch(`https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        status: 'read',
+        message_id: wamid,
+      }),
+    });
+    if (!resposta.ok) {
+      const dados = await resposta.json().catch(() => ({}));
+      console.error('Erro ao marcar como lida:', dados);
+    }
+  } catch (erro) {
+    console.error('Erro ao marcar como lida:', erro);
+  }
 }
 
 
