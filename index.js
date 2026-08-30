@@ -94,7 +94,7 @@ Escolha uma opção para prosseguir:`,
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
-          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           pedido: { ir: 'pedido' },
@@ -123,10 +123,10 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         botao: 'Ver opções',
         linhas: [
           { id: 'catalogo', titulo: '🛒 Ver catálogo' },
-          { id: 'buscar', titulo: '🔍 Gostaria de recomendações' },
-          { id: 'duvida_produto', titulo: '💬 Dúvidas sobre produto(s)' },
+          { id: 'buscar', titulo: '🔍 Recomendações' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           catalogo: {
@@ -167,7 +167,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'frete', titulo: '🚚 Prazo e frete' },
           { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           embalagem: {
