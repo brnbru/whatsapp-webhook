@@ -82,7 +82,7 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
       raiz: {
         corpo: `Olá! Eu sou a Chic, assistente virtual da DesejoChic 💜
 
-Na nossa loja você encontra produtos originais, exclusividade e sigilo total em cada detalhe!
+Na nossa loja você encontra produtos originais, exclusivos e sigilo total em cada detalhe!
 
 Escolha uma opção para prosseguir:`,
         // Mostrado quando o cliente volta pro menu inicial depois de já ter
@@ -90,7 +90,7 @@ Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Vendas/Pedido' },
+          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
@@ -103,7 +103,7 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através de nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
@@ -123,8 +123,8 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         botao: 'Ver opções',
         linhas: [
           { id: 'catalogo', titulo: '🛒 Ver catálogo' },
-          { id: 'buscar', titulo: '🔍 Produto específico' },
-          { id: 'duvida_produto', titulo: '💬 Dúvidas s/ produtos' },
+          { id: 'buscar', titulo: '🔍 Gostaria de recomendações' },
+          { id: 'duvida_produto', titulo: '💬 Dúvidas sobre produto(s)' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
         ],
@@ -136,18 +136,18 @@ Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total seg
             ir: 'pedido',
           },
           buscar: {
-            texto: `Sem problema! Me conte em poucas palavras o que você procura 
+            texto: `Me conte em poucas palavras o que você procura 
 (tipo de produto, uso, preferência de cor/tamanho, etc).
 
-E um de nossos atendentes vai te responder com sugestões 
-em até 1-4 horas úteis.`,
+Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
+Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
           duvida_produto: {
             texto: `Claro! Para te ajudar melhor, por favor, me envie:
 
 - Nome ou link do produto
-- Sua dúvida (funcionamento, tamanho, material, bateria, etc.)
+- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
 
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
@@ -202,7 +202,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
       posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com\n\nOu preencha o formulário abaixo:\nhttps://www.multiprazer.com.br/suporte-ao-cliente/',
-      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Quando quiser, é só mandar uma mensagem que estaremos prontos para te ajudar. Até breve! 👋',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
     },
@@ -216,7 +216,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
       posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
-      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Quando quiser, é só mandar uma mensagem que estaremos prontos para te ajudar. Até breve! 👋',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
     },
