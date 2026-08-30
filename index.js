@@ -161,6 +161,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -177,6 +178,14 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          motoboy_retirada: {
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+
+https://www.desejochic.com.br/entrega-expressa-motoboy/
+
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'duvidas',
           },
           trocas: {
@@ -287,6 +296,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -303,6 +313,14 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          motoboy_retirada: {
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+
+https://www.multiprazer.com.br/entrega-via-motoboy/
+
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'duvidas',
           },
           trocas: {
@@ -413,6 +431,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -429,6 +448,14 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          motoboy_retirada: {
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+
+https://www.satisfeel.com.br/entrega-expressa-motoboy/
+
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'duvidas',
           },
           trocas: {
@@ -1325,8 +1352,12 @@ setInterval(() => {
 
 const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000;
 
+// Espaçamento em branco entre parágrafos (linha vazia extra) pra ficar mais
+// legível no WhatsApp, conforme pedido
 const MENSAGEM_ENCERRAMENTO_INATIVIDADE = `Como não recebemos um retorno à nossa última mensagem, este atendimento será encerrado.
+
 Não se preocupe! Caso ainda precise de ajuda ou tenha qualquer dúvida, basta entrar em contato conosco novamente. Será um prazer atendê-lo(a).
+
 Agradecemos pelo contato e desejamos um excelente dia! 😊`;
 
 async function verificarConversasInativas() {
