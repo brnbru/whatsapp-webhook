@@ -82,13 +82,15 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
       raiz: {
         corpo: `Olá! Eu sou a Chic, assistente virtual da DesejoChic 💜
 
+Na nossa loja você encontra produtos originais, exclusividade e sigilo total em cada detalhe!
+
 Escolha uma opção para prosseguir:`,
         // Mostrado quando o cliente volta pro menu inicial depois de já ter
         // visto uma resposta informativa (ex: depois de ver a entrega/retirada)
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Fazer um pedido' },
+          { id: 'pedido', titulo: '🛍️ Vendas/Pedido' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
@@ -105,7 +107,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-0️⃣ Voltar ao menu`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -116,25 +118,21 @@ https://www.desejochic.com.br/entrega-expressa-motoboy/
       pedido: {
         corpo: 'Como você prefere prosseguir?',
         // Mostrado quando o cliente volta pra esse mesmo menu de novo
-        // (ex: depois de ver o catálogo ou as formas de pagamento)
+        // (ex: depois de ver o catálogo)
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
           { id: 'catalogo', titulo: '🛒 Ver catálogo' },
-          { id: 'buscar', titulo: '🔍 Buscar produto' },
-          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
-          { id: 'formas_pagto', titulo: '💳 Pagamento e parcelas' },
+          { id: 'buscar', titulo: '🔍 Produto específico' },
+          { id: 'duvida_produto', titulo: '💬 Dúvidas s/ produtos' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo e as compras são feitos direto pelo nosso site:
-🔗 desejochic.com.br
+            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.desejochic.com.br.
 
-Lá você vê fotos, opções e finaliza sua compra com total segurança e discrição.
-
-0️⃣ Voltar ao menu`,
+Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
           },
           buscar: {
@@ -142,9 +140,7 @@ Lá você vê fotos, opções e finaliza sua compra com total segurança e discr
 (tipo de produto, uso, preferência de cor/tamanho, etc).
 
 E um de nossos atendentes vai te responder com sugestões 
-em até 1-4 horas úteis.
-
-0️⃣ Voltar ao menu`,
+em até 1-4 horas úteis.`,
             ir: 'livre',
           },
           duvida_produto: {
@@ -156,19 +152,6 @@ em até 1-4 horas úteis.
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
-          formas_pagto: {
-            texto: `💳 Formas de pagamento:
-
-- PIX com 10% de desconto
-- Cartão de crédito parcelado em até 12x
-- Frete grátis para todo o Brasil
-
-Todas as compras são feitas com segurança direto no site: 
-desejochic.com.br
-
-0️⃣ Voltar ao menu`,
-            ir: 'pedido',
-          },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
@@ -176,7 +159,7 @@ desejochic.com.br
 
       duvidas: {
         corpo: 'Sobre o que você gostaria de saber?',
-        corpoRepetido: 'Mais alguma dúvida?',
+        corpoRepetido: 'Ficou com alguma dúvida?',
         botao: 'Ver opções',
         linhas: [
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
@@ -189,21 +172,15 @@ desejochic.com.br
         opcoes: {
           embalagem: {
             texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
-Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"
-
-0️⃣ Voltar ao menu`,
+Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!
-
-0️⃣ Voltar ao menu`,
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
-            texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!
-
-0️⃣ Voltar ao menu`,
+            texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
             ir: 'duvidas',
           },
           trocas: {
@@ -743,9 +720,20 @@ async function enviarNoMenuTexto(numero, phoneNumberId, numeroEmpresa, no, repet
   await salvarMensagem(numero, phoneNumberId, 'empresa', '[Menu enviado: ' + no.linhas.map(l => l.titulo).join(' / ') + ']');
 }
 
+// Encerra o atendimento (usado tanto pelo botão "Finalizar atendimento"
+// quanto quando o cliente digita a palavra "finalizar")
+async function finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja) {
+  const encerramento = configLoja.mensagens?.encerramento || 'Atendimento encerrado. Se precisar, é só chamar de novo! 😊';
+  await enviarMensagem(numeroCliente, encerramento, numeroEmpresa);
+  await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', encerramento);
+  // Reseta o controle de 24h: próxima mensagem do cliente é tratada como conversa nova
+  await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numeroCliente, phoneNumberId]);
+  await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+}
+
 // Chamado quando chega uma mensagem de TEXTO SOLTO (não um toque na lista).
-// Só existe pra tratar a saudação inicial, o comando "menu", e avisar o
-// cliente pra tocar numa opção em vez de digitar, quando fizer sentido.
+// Só existe pra tratar a saudação inicial, os comandos "menu"/"finalizar", e
+// avisar o cliente pra tocar numa opção em vez de digitar, quando fizer sentido.
 async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido) {
   const menu = configLoja.menuTexto;
   const agora = Date.now();
@@ -770,10 +758,16 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
     return;
   }
 
+  // "finalizar" também funciona em QUALQUER momento (inclusive já em atendimento humano)
+  if (comando === 'finalizar') {
+    await finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja);
+    return;
+  }
+
   const estadoAtual = estado?.estadoMenuTexto || 'raiz';
 
   // "livre" = conversa passou pra um atendente humano; o bot não responde mais
-  // sozinho até o cliente tocar em "Menu inicial" ou digitar "menu"
+  // sozinho até o cliente digitar "menu" ou "finalizar"
   if (estadoAtual === 'livre') {
     return;
   }
@@ -797,7 +791,7 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
   // Já está em modo "aguardando atendente" (escolheu algo antes que precisa
   // de humano) — não deixa clicar em nenhuma outra opção antiga da conversa
   if (estadoAtual === 'livre') {
-    const aviso = 'Você já está em atendimento com o nosso time — aguarde nosso retorno por aqui mesmo. 😊\n\nSe quiser recomeçar, digite *menu*.';
+    const aviso = 'Você já está em atendimento com o nosso time — aguarde nosso retorno por aqui mesmo. 😊\n\nSe quiser encerrar, digite *finalizar*.';
     await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
     await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', aviso);
     return;
@@ -815,12 +809,7 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
 
   // Atalho especial: encerra o atendimento (igual "Encerrar atendimento" das outras lojas)
   if (opcao.especial === 'finalizar') {
-    const encerramento = configLoja.mensagens?.encerramento || 'Atendimento encerrado. Se precisar, é só chamar de novo! 😊';
-    await enviarMensagem(numeroCliente, encerramento, numeroEmpresa);
-    await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', encerramento);
-    // Reseta o controle de 24h: próxima mensagem do cliente é tratada como conversa nova
-    await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numeroCliente, phoneNumberId]);
-    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    await finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja);
     return;
   }
 
@@ -1168,6 +1157,60 @@ setInterval(() => {
     }
   }
 }, 10 * 60 * 1000);
+
+// ==========================================
+// Encerramento automático por inatividade (só pro fluxo de menu por lista,
+// tipo a Chic). Se o BOT mandou o menu e o cliente não faz nada por 30 min,
+// encerra sozinho. IMPORTANTE: isso só vale enquanto o cliente está
+// navegando pelo menu (esperando ELE responder) — nunca mexe em conversas no
+// estado "livre" (aguardando ATENDENTE humano), porque aí quem está devendo
+// resposta é você, não o cliente.
+// ==========================================
+const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000; // 30 minutos
+
+const MENSAGEM_ENCERRAMENTO_INATIVIDADE = `Como não recebemos um retorno à nossa última mensagem, este atendimento será encerrado.
+Não se preocupe! Caso ainda precise de ajuda ou tenha qualquer dúvida, basta entrar em contato conosco novamente. Será um prazer atendê-lo(a).
+Agradecemos pelo contato e desejamos um excelente dia! 😊`;
+
+async function verificarConversasInativas() {
+  try {
+    const limite = Date.now() - TEMPO_INATIVIDADE_MS;
+    const r = await pool.query(
+      `SELECT numero, phone_number_id, numero_empresa_exibicao FROM contatos
+       WHERE estado_menu_texto IS NOT NULL
+         AND estado_menu_texto != 'livre'
+         AND ultimo_contato > 0
+         AND ultimo_contato < $1`,
+      [limite]
+    );
+
+    for (const linha of r.rows) {
+      const configLoja = pegarConfigLoja(linha.numero_empresa_exibicao);
+      if (configLoja.tipoFluxo !== 'texto') continue; // só se aplica ao fluxo da Chic
+
+      try {
+        await enviarMensagem(linha.numero, MENSAGEM_ENCERRAMENTO_INATIVIDADE, linha.phone_number_id);
+        await salvarMensagem(linha.numero, linha.phone_number_id, 'empresa', MENSAGEM_ENCERRAMENTO_INATIVIDADE);
+        // ultimo_contato = 0 tira essa conversa da consulta acima, pra não
+        // ficar mandando a mesma mensagem de novo a cada verificação
+        await pool.query(
+          `UPDATE contatos SET ultimo_contato = 0, estado_menu_texto = 'raiz' WHERE numero = $1 AND phone_number_id = $2`,
+          [linha.numero, linha.phone_number_id]
+        );
+        console.log('Atendimento encerrado por inatividade:', linha.numero);
+      } catch (erro) {
+        console.error('Erro ao encerrar atendimento por inatividade:', erro);
+      }
+    }
+  } catch (erro) {
+    console.error('Erro ao verificar conversas inativas:', erro);
+  }
+}
+
+// Confere a cada 5 minutos (o servidor precisa estar "acordado" pra isso rodar —
+// no plano free do Render, se ele estiver dormindo, essa checagem só roda de
+// novo quando alguma mensagem nova "acordar" o servidor)
+setInterval(verificarConversasInativas, 5 * 60 * 1000);
 
 // Lista todas as conversas (resumo)
 app.get('/api/conversas', checarSenha, async (req, res) => {
