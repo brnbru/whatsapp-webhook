@@ -1,5 +1,5 @@
 // Webhook do WhatsApp - Resposta automática de boas-vindas + Inbox simples
-// DesejoChic
+// DesejoChic / MultiPrazer / Satisfeel
 // Agora com as conversas salvas em um banco Postgres (não some quando o servidor reinicia)
 // E com suporte a envio/recebimento de fotos, vídeos, áudios e documentos
 
@@ -40,6 +40,42 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 }
 
 // ==========================================
+// VALIDAÇÃO DE LIMITES DO WHATSAPP — roda no boot e avisa no log se algum
+// título de lista passar de 24 caracteres (a Meta rejeita a lista INTEIRA
+// se qualquer linha estourar isso, e o menu simplesmente não sai).
+// ==========================================
+function validarLimitesMenuTexto(configLojas) {
+  const LIMITE_TITULO_LINHA = 24;
+  const LIMITE_TEXTO_BOTAO = 20;
+  let encontrouProblema = false;
+
+  for (const [numero, config] of Object.entries(configLojas)) {
+    if (!config.menuTexto) continue;
+
+    for (const [idNo, no] of Object.entries(config.menuTexto)) {
+      if (no.botao && no.botao.length > LIMITE_TEXTO_BOTAO) {
+        encontrouProblema = true;
+        console.error(
+          `[VALIDAÇÃO MENU] ${config.nomeEmpresa} (${numero}) > nó "${idNo}": texto do botão "${no.botao}" tem ${no.botao.length} caracteres (limite: ${LIMITE_TEXTO_BOTAO}).`
+        );
+      }
+      (no.linhas || []).forEach(linha => {
+        if (linha.titulo && linha.titulo.length > LIMITE_TITULO_LINHA) {
+          encontrouProblema = true;
+          console.error(
+            `[VALIDAÇÃO MENU] ${config.nomeEmpresa} (${numero}) > nó "${idNo}": título "${linha.titulo}" tem ${linha.titulo.length} caracteres (limite: ${LIMITE_TITULO_LINHA}). A lista inteira desse nó vai falhar ao enviar!`
+          );
+        }
+      });
+    }
+  }
+
+  if (!encontrouProblema) {
+    console.log('[VALIDAÇÃO MENU] Todos os títulos de lista estão dentro do limite. ✅');
+  }
+}
+
+// ==========================================
 // CONFIGURAÇÃO POR LOJA/NÚMERO — é só editar aqui embaixo pra mudar o que
 // cada número do WhatsApp fala. Depois de editar, salva o arquivo, sobe pro
 // GitHub e o Render atualiza sozinho.
@@ -52,6 +88,12 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 //
 // Se uma mensagem chegar de um número que não está aqui embaixo, o sistema
 // usa a configuração marcada como PADRÃO logo abaixo.
+//
+// IMPORTANTE: nos títulos das linhas de lista (campo "titulo" dentro de
+// "linhas"), o WhatsApp tem um limite de 24 caracteres — se passar disso a
+// lista inteira falha ao enviar. O texto do botão (campo "botao") tem
+// limite de 20 caracteres. O boot do servidor confere isso automaticamente
+// e avisa no log se alguma loja estourar (ver validarLimitesMenuTexto acima).
 // ==========================================
 const CONFIG_LOJAS = {
   // ---- DesejoChic -----------------------------------------------------
@@ -163,9 +205,9 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
         botao: 'Ver opções',
         linhas: [
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
-          { id: 'pagamento', titulo: '💳 Formas de pagamento' },
+          { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
-          { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
+          { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
@@ -197,33 +239,263 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
   // ---- MultiPrazer ------------------------------------------------------
   '5511912855054': {
     nomeEmpresa: 'MultiPrazer',
+    tipoFluxo: 'texto',
     mensagens: {
-      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.',
+      boasVindas: `Olá! 😊 Obrigada por entrar em contato com a MultiPrazer.
+
+Atendimento: segunda à sexta, das 10h às 17h.`,
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
       posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@multiprazer.com\n\nOu preencha o formulário abaixo:\nhttps://www.multiprazer.com.br/suporte-ao-cliente/',
-      encerramento: 'Tudo bem, atendimento encerrado por aqui. Quando quiser, é só mandar uma mensagem que estaremos prontos para te ajudar. Até breve! 👋',
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
     },
+    menuTexto: {
+      raiz: {
+        corpo: `Olá! Eu sou a Nix, assistente virtual da MultiPrazer 💜
+
+Na nossa loja você encontra produtos originais, exclusivos e sigilo total em cada detalhe!
+
+Escolha uma opção para prosseguir:`,
+        corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
+          { id: 'posvenda', titulo: '📦 Pós-venda' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
+          { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          pedido: { ir: 'pedido' },
+          posvenda: {
+            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail para sac@multiprazer.com com o número do seu pedido e uma descrição sobre a questão`,
+            ir: 'livre',
+          },
+          entrega: {
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+
+https://www.multiprazer.com.br/entrega-via-motoboy/
+
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+            ir: 'raiz',
+          },
+          duvidas: { ir: 'duvidas' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      pedido: {
+        corpo: 'Como você prefere prosseguir?',
+        corpoRepetido: 'Deseja falar sobre algo a mais?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'buscar', titulo: '🔍 Recomendações' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          catalogo: {
+            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.multiprazer.com.br.
+
+Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
+            ir: 'pedido',
+          },
+          buscar: {
+            texto: `Me conte em poucas palavras o que você procura 
+(tipo de produto, uso, preferência de cor/tamanho, etc).
+
+Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
+Tempo de resposta médio: 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          duvida_produto: {
+            texto: `Claro! Para te ajudar melhor, por favor, me envie:
+
+- Nome ou link do produto
+- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
+
+Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      duvidas: {
+        corpo: 'Sobre o que você gostaria de saber?',
+        corpoRepetido: 'Ficou com alguma dúvida?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
+          { id: 'pagamento', titulo: '💳 Pagamento' },
+          { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          embalagem: {
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
+Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
+            ir: 'duvidas',
+          },
+          pagamento: {
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site multiprazer.com.br com segurança!`,
+            ir: 'duvidas',
+          },
+          frete: {
+            texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          trocas: {
+            texto: `Para saber mais sobre nossa política de trocas e devoluções acesse https://www.multiprazer.com.br/trocas-e-devolucoes/`,
+            ir: 'duvidas',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+    },
   },
 
-  // ---- LojaSatisfyer ------------------------------------------------------
+  // ---- Satisfeel ------------------------------------------------------
   '5511922197120': {
-    nomeEmpresa: 'LojaSatisfyer',
+    nomeEmpresa: 'Satisfeel',
+    tipoFluxo: 'texto',
     mensagens: {
-      boasVindas: 'Olá! 😊 Obrigada por entrar em contato com a LojaSatisfyer.',
+      boasVindas: `Olá! 😊 Obrigada por entrar em contato com a Satisfeel.
+
+Atendimento: segunda à sexta, das 10h às 17h.`,
       menu: 'Como podemos te ajudar hoje?',
       vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@lojasatisfyer.com\n\nOu preencha o formulário abaixo:\nhttps://www.lojasatisfyer.com.br/suporte-ao-cliente/',
-      encerramento: 'Tudo bem, atendimento encerrado por aqui. Quando quiser, é só mandar uma mensagem que estaremos prontos para te ajudar. Até breve! 👋',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@satisfeel.com.br\n\nOu preencha o formulário abaixo:\nhttps://www.satisfeel.com.br/suporte-ao-cliente/',
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+    menuTexto: {
+      raiz: {
+        corpo: `Olá! Eu sou a Feel, assistente virtual da Satisfeel 💜
+
+Na nossa loja você encontra produtos originais, exclusivos e sigilo total em cada detalhe!
+
+Escolha uma opção para prosseguir:`,
+        corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
+          { id: 'posvenda', titulo: '📦 Pós-venda' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
+          { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          pedido: { ir: 'pedido' },
+          posvenda: {
+            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail para sac@satisfeel.com.br com o número do seu pedido e uma descrição sobre a questão`,
+            ir: 'livre',
+          },
+          entrega: {
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+
+https://www.satisfeel.com.br/entrega-expressa-motoboy/
+
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+            ir: 'raiz',
+          },
+          duvidas: { ir: 'duvidas' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      pedido: {
+        corpo: 'Como você prefere prosseguir?',
+        corpoRepetido: 'Deseja falar sobre algo a mais?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'buscar', titulo: '🔍 Recomendações' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          catalogo: {
+            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.satisfeel.com.br.
+
+Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
+            ir: 'pedido',
+          },
+          buscar: {
+            texto: `Me conte em poucas palavras o que você procura 
+(tipo de produto, uso, preferência de cor/tamanho, etc).
+
+Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
+Tempo de resposta médio: 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          duvida_produto: {
+            texto: `Claro! Para te ajudar melhor, por favor, me envie:
+
+- Nome ou link do produto
+- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
+
+Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      duvidas: {
+        corpo: 'Sobre o que você gostaria de saber?',
+        corpoRepetido: 'Ficou com alguma dúvida?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
+          { id: 'pagamento', titulo: '💳 Pagamento' },
+          { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          embalagem: {
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
+Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
+            ir: 'duvidas',
+          },
+          pagamento: {
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site satisfeel.com.br com segurança!`,
+            ir: 'duvidas',
+          },
+          frete: {
+            texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          trocas: {
+            texto: `Para saber mais sobre nossa política de trocas e devoluções acesse https://www.satisfeel.com.br/trocas-e-devolucoes/`,
+            ir: 'duvidas',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
     },
   },
 };
 
 const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
+
+// Confere os limites de caracteres do WhatsApp em todas as lojas assim que
+// o arquivo carrega (antes mesmo do servidor subir)
+validarLimitesMenuTexto(CONFIG_LOJAS);
 
 // ==========================================
 // TEMPLATES APROVADOS — usados pra iniciar conversa com clientes que nunca
@@ -591,7 +863,7 @@ app.post('/webhook', async (req, res) => {
     // porque contato bloqueado já retornou (return) lá em cima
     await marcarComoLida(wamidRecebido, numeroEmpresa);
 
-    // ---- Cliente tocou numa opção da LISTA (fluxo Chic, só pra lojas com tipoFluxo 'texto') ----
+    // ---- Cliente tocou numa opção da LISTA (fluxo por texto/lista) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'list_reply' && configLoja.tipoFluxo === 'texto') {
       const idEscolhido = mensagem.interactive.list_reply.id;
       const tituloEscolhido = mensagem.interactive.list_reply.title;
@@ -665,7 +937,7 @@ app.post('/webhook', async (req, res) => {
       data: { numero: numeroCliente, phoneNumberId },
     }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
-    // ---- Loja com fluxo de menu por TEXTO (ex: DesejoChic / Chic) ----
+    // ---- Loja com fluxo de menu por TEXTO (lista clicável) ----
     // Segue um caminho totalmente diferente do menu de botões antigo
     if (configLoja.tipoFluxo === 'texto') {
       await tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido);
@@ -707,9 +979,9 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
 }
 
 // ==========================================
-// Motor do menu por LISTA CLICÁVEL (fluxo "Chic" da DesejoChic) — o cliente
-// toca nas opções, sem digitar número nenhum. Tem "Menu inicial" e
-// "Finalizar atendimento" disponíveis dentro de cada nível da lista.
+// Motor do menu por LISTA CLICÁVEL — o cliente toca nas opções, sem digitar
+// número nenhum. Tem "Menu inicial" e "Finalizar atendimento" disponíveis
+// dentro de cada nível da lista. Usado por todas as lojas com tipoFluxo 'texto'.
 // ==========================================
 
 // Manda a lista de um "nó" do menu. `repetido` = true usa o texto alternativo
@@ -1159,11 +1431,11 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 // ==========================================
-// Encerramento automático por inatividade (só pro fluxo de menu por lista,
-// tipo a Chic). Se o BOT mandou o menu e o cliente não faz nada por 30 min,
-// encerra sozinho. IMPORTANTE: isso só vale enquanto o cliente está
-// navegando pelo menu (esperando ELE responder) — nunca mexe em conversas no
-// estado "livre" (aguardando ATENDENTE humano), porque aí quem está devendo
+// Encerramento automático por inatividade (só pro fluxo de menu por lista).
+// Se o BOT mandou o menu e o cliente não faz nada por 30 min, encerra
+// sozinho. IMPORTANTE: isso só vale enquanto o cliente está navegando pelo
+// menu (esperando ELE responder) — nunca mexe em conversas no estado
+// "livre" (aguardando ATENDENTE humano), porque aí quem está devendo
 // resposta é você, não o cliente.
 // ==========================================
 const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000; // 30 minutos
@@ -1186,7 +1458,7 @@ async function verificarConversasInativas() {
 
     for (const linha of r.rows) {
       const configLoja = pegarConfigLoja(linha.numero_empresa_exibicao);
-      if (configLoja.tipoFluxo !== 'texto') continue; // só se aplica ao fluxo da Chic
+      if (configLoja.tipoFluxo !== 'texto') continue; // só se aplica ao fluxo por lista
 
       try {
         await enviarMensagem(linha.numero, MENSAGEM_ENCERRAMENTO_INATIVIDADE, linha.phone_number_id);
@@ -1618,7 +1890,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Inbox - DesejoChic</title>
+<title>Inbox</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
