@@ -10,26 +10,19 @@ const multer = require('multer');
 const app = express();
 app.use(express.json());
 
-// Processa uploads de arquivo (fotos, documentos etc.) direto na memória —
-// não salva nada em disco, então funciona bem no Render (disco não é persistente)
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 16 * 1024 * 1024 } }); // até 16MB
 
-// Necessário para o Render: sem isso, req.ip mostraria sempre o IP interno
-// do proxy do Render, e não o IP real de quem está acessando.
 app.set('trust proxy', 1);
 
 // ==========================================
 // CONFIGURAÇÕES
 // ==========================================
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'meu_token_secreto_123';
-const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN; // Token de acesso da API (Meta)
-const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID; // ID do número no WhatsApp Manager
+const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
+const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'troque_esta_senha';
-const DATABASE_URL = process.env.DATABASE_URL; // connection string do Postgres (ex: Neon)
+const DATABASE_URL = process.env.DATABASE_URL;
 
-// ==========================================
-// Web Push — notificações que chegam mesmo com o app/aba fechado
-// ==========================================
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
 
@@ -39,11 +32,6 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   console.error('ATENÇÃO: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY não configuradas. Notificações push não vão funcionar.');
 }
 
-// ==========================================
-// VALIDAÇÃO DE LIMITES DO WHATSAPP — roda no boot e avisa no log se algum
-// título de lista passar de 24 caracteres (a Meta rejeita a lista INTEIRA
-// se qualquer linha estourar isso, e o menu simplesmente não sai).
-// ==========================================
 function validarLimitesMenuTexto(configLojas) {
   const LIMITE_TITULO_LINHA = 24;
   const LIMITE_TEXTO_BOTAO = 20;
@@ -75,32 +63,9 @@ function validarLimitesMenuTexto(configLojas) {
   }
 }
 
-// ==========================================
-// CONFIGURAÇÃO POR LOJA/NÚMERO — é só editar aqui embaixo pra mudar o que
-// cada número do WhatsApp fala. Depois de editar, salva o arquivo, sobe pro
-// GitHub e o Render atualiza sozinho.
-//
-// A CHAVE de cada bloco é o número de telefone "de exibição", do jeito que
-// aparece no seletor de portal da inbox (só números, sem "+", espaço ou
-// traço — ex: "5511912855054"). Pra descobrir o número certo de cada loja:
-// abra /inbox, veja o seletor "Todos os números" no topo da lista, e copie
-// o valor exatamente como aparece lá.
-//
-// Se uma mensagem chegar de um número que não está aqui embaixo, o sistema
-// usa a configuração marcada como PADRÃO logo abaixo.
-//
-// IMPORTANTE: nos títulos das linhas de lista (campo "titulo" dentro de
-// "linhas"), o WhatsApp tem um limite de 24 caracteres — se passar disso a
-// lista inteira falha ao enviar. O texto do botão (campo "botao") tem
-// limite de 20 caracteres. O boot do servidor confere isso automaticamente
-// e avisa no log se alguma loja estourar (ver validarLimitesMenuTexto acima).
-// ==========================================
 const CONFIG_LOJAS = {
-  // ---- DesejoChic -----------------------------------------------------
   '555199171251': {
     nomeEmpresa: 'DesejoChic',
-    // 'texto' = menu conversacional por LISTA clicável (a Chic). As outras
-    // lojas continuam com 'botoes' (o menu antigo de 3 botões).
     tipoFluxo: 'texto',
     mensagens: {
       boasVindas: `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
@@ -113,13 +78,6 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
     },
-    // Árvore do menu de LISTA da Chic. Cada "nó" tem:
-    // - corpo: o texto mostrado acima do botão que abre a lista
-    // - botao: o texto do botão único que abre a lista (máx. 20 caracteres)
-    // - linhas: as opções que aparecem dentro da lista (máx. 24 caract. no título)
-    // - opcoes: o que fazer quando o cliente toca em cada linha (mesmo "id")
-    // "ir" diz pra qual nó vai depois. "livre" = conversa passa pra um humano,
-    // o bot para de responder sozinho até o cliente tocar em "Menu inicial" de novo.
     menuTexto: {
       raiz: {
         corpo: `Olá! Eu sou a Chic, assistente virtual da DesejoChic 💜
@@ -127,8 +85,6 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
 Na nossa loja você encontra produtos originais, exclusivos e sigilo total em cada detalhe!
 
 Escolha uma opção para prosseguir:`,
-        // Mostrado quando o cliente volta pro menu inicial depois de já ter
-        // visto uma resposta informativa (ex: depois de ver a entrega/retirada)
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
@@ -159,8 +115,6 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
 
       pedido: {
         corpo: 'Como você prefere prosseguir?',
-        // Mostrado quando o cliente volta pra esse mesmo menu de novo
-        // (ex: depois de ver o catálogo)
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
@@ -236,7 +190,6 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
     },
   },
 
-  // ---- MultiPrazer ------------------------------------------------------
   '5511912855054': {
     nomeEmpresa: 'MultiPrazer',
     tipoFluxo: 'texto',
@@ -363,7 +316,6 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
     },
   },
 
-  // ---- Satisfeel ------------------------------------------------------
   '5511922197120': {
     nomeEmpresa: 'Satisfeel',
     tipoFluxo: 'texto',
@@ -493,15 +445,8 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
 
 const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
 
-// Confere os limites de caracteres do WhatsApp em todas as lojas assim que
-// o arquivo carrega (antes mesmo do servidor subir)
 validarLimitesMenuTexto(CONFIG_LOJAS);
 
-// ==========================================
-// TEMPLATES APROVADOS — usados pra iniciar conversa com clientes que nunca
-// falaram com você (ou já faz mais de 24h). Precisam já estar aprovados no
-// WhatsApp Manager. Pra adicionar mais um, é só copiar o formato abaixo.
-// ==========================================
 const TEMPLATES_DISPONIVEIS = [
   { nome: 'hello_world', idioma: 'en_US', parametros: [], label: 'hello_world (teste, sem variáveis)' },
   {
@@ -518,9 +463,6 @@ function pegarConfigLoja(numeroExibicao) {
 
 const HORAS_PARA_RESETAR = 24;
 
-// ==========================================
-// Banco de dados (Postgres)
-// ==========================================
 if (!DATABASE_URL) {
   console.error('ATENÇÃO: variável DATABASE_URL não configurada. O servidor vai travar ao tentar salvar mensagens.');
 }
@@ -542,8 +484,6 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS opcao_escolhida TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS numero_empresa_exibicao TEXT;`);
-  // Contato bloqueado: o bot para de responder automaticamente, mas as
-  // mensagens continuam sendo salvas e você ainda pode responder manualmente
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS bloqueado BOOLEAN NOT NULL DEFAULT false;`);
 
   await pool.query(`ALTER TABLE contatos DROP CONSTRAINT IF EXISTS contatos_pkey;`);
@@ -562,22 +502,15 @@ async function iniciarBanco() {
   `);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS phone_number_id TEXT;`);
   await pool.query(`UPDATE mensagens SET phone_number_id = $1 WHERE phone_number_id IS NULL`, [PHONE_NUMBER_ID || 'desconhecido']);
-  // ---- Suporte a mídia (fotos, vídeos, áudios, documentos) ----
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'texto';`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_dados BYTEA;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_mime TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_nome TEXT;`);
-  // ---- Suporte a reagir/responder mensagens (igual WhatsApp de verdade) ----
-  // wamid = o ID da mensagem no WhatsApp (necessário pra reagir e responder)
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS wamid TEXT;`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_mensagens_wamid ON mensagens(wamid);`);
-  // reacao_cliente/reacao_empresa: o emoji da reação de cada lado (só uma por vez, igual WhatsApp)
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_cliente TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_empresa TEXT;`);
-  // resposta_para_id: se essa mensagem é uma resposta a outra, guarda o ID dela aqui
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS resposta_para_id INTEGER;`);
-  // Estado do menu de texto (fluxo "Chic" da DesejoChic) — em qual "nó" da
-  // árvore de menu essa conversa está agora (raiz, pedido, duvidas, livre...)
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS estado_menu_texto TEXT;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
@@ -604,9 +537,6 @@ async function garantirContato(numero, nome, phoneNumberId, numeroEmpresaExibica
   );
 }
 
-// Salva uma mensagem. `midia` é opcional: { tipo, dados (Buffer), mime, nome }
-// `extra` pode ter: wamid (ID da mensagem no WhatsApp) e respostaParaId (ID
-// interno da mensagem que está sendo respondida, se for uma resposta)
 async function salvarMensagem(numero, phoneNumberId, de, texto, midia, extra) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
@@ -629,21 +559,17 @@ async function salvarMensagem(numero, phoneNumberId, de, texto, midia, extra) {
   return r.rows[0].id;
 }
 
-// Acha o ID interno de uma mensagem a partir do wamid (ID dela no WhatsApp)
 async function pegarIdPeloWamid(wamid) {
   if (!wamid) return null;
   const r = await pool.query(`SELECT id FROM mensagens WHERE wamid = $1 LIMIT 1`, [wamid]);
   return r.rows[0]?.id || null;
 }
 
-// Guarda o wamid de uma mensagem depois que ela é enviada (a Meta só devolve
-// o ID depois do envio, então isso é preenchido em seguida)
 async function definirWamid(mensagemId, wamid) {
   if (!wamid) return;
   await pool.query(`UPDATE mensagens SET wamid = $1 WHERE id = $2`, [wamid, mensagemId]);
 }
 
-// Registra a reação de um lado (cliente ou empresa) numa mensagem, pelo wamid dela
 async function definirReacaoPorWamid(wamid, de, emoji) {
   const coluna = de === 'cliente' ? 'reacao_cliente' : 'reacao_empresa';
   await pool.query(`UPDATE mensagens SET ${coluna} = $1 WHERE wamid = $2`, [emoji || null, wamid]);
@@ -667,10 +593,6 @@ async function pegarEstadoContato(numero, phoneNumberId) {
   };
 }
 
-// Grava em qual "nó" do menu de texto (raiz, pedido, duvidas, livre...) essa
-// conversa está. Também controla em qual aba da inbox ela aparece: enquanto
-// o cliente ainda está navegando sozinho pelo menu, fica em "Esperando"; só
-// quando cai em "livre" (precisa de um atendente humano) é que vai pra "Entrada".
 async function definirEstadoMenuTexto(numero, phoneNumberId, estadoMenuTexto) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const precisaDeAtendente = estadoMenuTexto === 'livre';
@@ -696,7 +618,6 @@ async function definirEstadoMenu(numero, phoneNumberId, aguardandoMenu, opcaoEsc
   );
 }
 
-// Bloqueia ou desbloqueia um contato (por cliente + número da empresa)
 async function definirBloqueio(numero, phoneNumberId, bloqueado) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
@@ -738,11 +659,6 @@ async function notificarTodosPorPush(payload) {
   }
 }
 
-// ==========================================
-// Funções de mídia (baixar do WhatsApp / subir pro WhatsApp)
-// ==========================================
-
-// Baixa um arquivo de mídia que o cliente mandou, usando o ID que vem no webhook
 async function baixarMidiaWhatsApp(mediaId) {
   const metaResp = await fetch(`https://graph.facebook.com/v20.0/${mediaId}`, {
     headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` },
@@ -759,7 +675,6 @@ async function baixarMidiaWhatsApp(mediaId) {
   return { dados: buffer, mime: metaDados.mime_type };
 }
 
-// Sobe um arquivo pro WhatsApp (necessário antes de poder enviar como mensagem)
 async function subirMidiaParaMeta(buffer, mime, numeroEmpresa) {
   const form = new FormData();
   form.append('messaging_product', 'whatsapp');
@@ -775,7 +690,6 @@ async function subirMidiaParaMeta(buffer, mime, numeroEmpresa) {
   return dados.id;
 }
 
-// Decide o "type" do WhatsApp (image/video/audio/document) a partir do mime type
 function tipoWhatsAppPorMime(mime) {
   if (!mime) return 'document';
   if (mime.startsWith('image/')) return 'image';
@@ -784,16 +698,11 @@ function tipoWhatsAppPorMime(mime) {
   return 'document';
 }
 
-// Texto curto pra usar como prévia na lista de conversas, quando a última
-// mensagem é uma mídia sem legenda
 function legendaPadraoPorTipo(tipo) {
   const mapa = { image: '📷 Foto', video: '🎥 Vídeo', audio: '🎵 Áudio', document: '📎 Documento', sticker: '😀 Figurinha' };
   return mapa[tipo] || '';
 }
 
-// ==========================================
-// Verificação do webhook (a Meta chama isso 1x, ao configurar)
-// ==========================================
 app.get('/webhook', (req, res) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
@@ -807,14 +716,10 @@ app.get('/webhook', (req, res) => {
   }
 });
 
-// Tipos de mensagem do WhatsApp que representam mídia (foto/vídeo/áudio/arquivo)
 const TIPOS_DE_MIDIA = ['image', 'video', 'audio', 'document', 'sticker'];
 
-// ==========================================
-// Rota que recebe as mensagens de verdade
-// ==========================================
 app.post('/webhook', async (req, res) => {
-  res.sendStatus(200); // responde rápido para a Meta não reenviar o evento
+  res.sendStatus(200);
 
   try {
     const entry = req.body.entry?.[0];
@@ -822,7 +727,7 @@ app.post('/webhook', async (req, res) => {
     const value = changes?.value;
     const mensagem = value?.messages?.[0];
 
-    if (!mensagem) return; // pode ser um evento de status, não uma mensagem nova
+    if (!mensagem) return;
 
     const numeroCliente = mensagem.from;
     const nomeCliente = value?.contacts?.[0]?.profile?.name;
@@ -830,8 +735,6 @@ app.post('/webhook', async (req, res) => {
     const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
     const wamidRecebido = mensagem.id || null;
 
-    // ---- Cliente reagiu a uma mensagem (com emoji) ----
-    // Isso não é uma "mensagem" de verdade, é só uma reação a algo que já existe
     if (mensagem.type === 'reaction') {
       await definirReacaoPorWamid(mensagem.reaction?.message_id, 'cliente', mensagem.reaction?.emoji || null);
       return;
@@ -843,10 +746,8 @@ app.post('/webhook', async (req, res) => {
     const configLoja = pegarConfigLoja(numeroEmpresaExibicao || estado?.numeroEmpresaExibicao);
     const msg = configLoja.mensagens;
 
-    // Se o cliente respondeu ("citou") uma mensagem específica, acha o ID dela aqui
     const respostaParaId = mensagem.context?.id ? await pegarIdPeloWamid(mensagem.context.id) : null;
 
-    // ---- Contato bloqueado: só guarda a mensagem, não responde nada automaticamente ----
     if (estado?.bloqueado) {
       if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
         await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${mensagem.interactive.button_reply.title}`, null, { wamid: wamidRecebido, respostaParaId });
@@ -859,11 +760,8 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
-    // Marca como "lida" (visto azul) — só chega aqui se NÃO estiver bloqueado,
-    // porque contato bloqueado já retornou (return) lá em cima
     await marcarComoLida(wamidRecebido, numeroEmpresa);
 
-    // ---- Cliente tocou numa opção da LISTA (fluxo por texto/lista) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'list_reply' && configLoja.tipoFluxo === 'texto') {
       const idEscolhido = mensagem.interactive.list_reply.id;
       const tituloEscolhido = mensagem.interactive.list_reply.title;
@@ -880,7 +778,6 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
-    // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
       const botaoId = mensagem.interactive.button_reply.id;
       const botaoTitulo = mensagem.interactive.button_reply.title;
@@ -906,7 +803,6 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
-    // ---- Mensagem de mídia (foto, vídeo, áudio, documento, figurinha) ou texto ----
     let textoRecebido;
     let midiaRecebida = null;
 
@@ -937,14 +833,11 @@ app.post('/webhook', async (req, res) => {
       data: { numero: numeroCliente, phoneNumberId },
     }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
-    // ---- Loja com fluxo de menu por TEXTO (lista clicável) ----
-    // Segue um caminho totalmente diferente do menu de botões antigo
     if (configLoja.tipoFluxo === 'texto') {
       await tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido);
       return;
     }
 
-    // O menu foi enviado e o cliente digitou/mandou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
       await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
       await enviarMensagem(numeroCliente, msg.naoEntendi, numeroEmpresa);
@@ -953,7 +846,6 @@ app.post('/webhook', async (req, res) => {
       return;
     }
 
-    // Lógica da saudação automática
     const agora = Date.now();
     const horasDesdeUltimoContato = estado?.ultimoContato ? (agora - estado.ultimoContato) / (1000 * 60 * 60) : Infinity;
     await atualizarUltimoContato(numeroCliente, phoneNumberId, agora);
@@ -978,41 +870,69 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
   await definirEstadoMenu(numero, numeroEmpresa, true, null);
 }
 
-// ==========================================
-// Motor do menu por LISTA CLICÁVEL — o cliente toca nas opções, sem digitar
-// número nenhum. Tem "Menu inicial" e "Finalizar atendimento" disponíveis
-// dentro de cada nível da lista. Usado por todas as lojas com tipoFluxo 'texto'.
-// ==========================================
-
-// Manda a lista de um "nó" do menu. `repetido` = true usa o texto alternativo
-// (corpoRepetido), pra não repetir a mesma abertura quando o cliente já viu esse menu antes
 async function enviarNoMenuTexto(numero, phoneNumberId, numeroEmpresa, no, repetido) {
   const corpo = (repetido && no.corpoRepetido) ? no.corpoRepetido : no.corpo;
   await enviarLista(numero, numeroEmpresa, corpo, no.botao, no.linhas);
   await salvarMensagem(numero, phoneNumberId, 'empresa', '[Menu enviado: ' + no.linhas.map(l => l.titulo).join(' / ') + ']');
 }
 
-// Encerra o atendimento (usado tanto pelo botão "Finalizar atendimento"
-// quanto quando o cliente digita a palavra "finalizar")
 async function finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja) {
   const encerramento = configLoja.mensagens?.encerramento || 'Atendimento encerrado. Se precisar, é só chamar de novo! 😊';
   await enviarMensagem(numeroCliente, encerramento, numeroEmpresa);
   await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', encerramento);
-  // Reseta o controle de 24h: próxima mensagem do cliente é tratada como conversa nova
   await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numeroCliente, phoneNumberId]);
   await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
 }
 
-// Chamado quando chega uma mensagem de TEXTO SOLTO (não um toque na lista).
-// Só existe pra tratar a saudação inicial, os comandos "menu"/"finalizar", e
-// avisar o cliente pra tocar numa opção em vez de digitar, quando fizer sentido.
+function normalizarTexto(t) {
+  return (t || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function encontrarOpcaoPorTexto(noAtual, textoDigitado) {
+  const alvo = normalizarTexto(textoDigitado);
+  if (!alvo) return null;
+
+  let melhorId = null;
+  let melhorPontuacao = 0;
+
+  for (const linha of (noAtual.linhas || [])) {
+    const tituloNormalizado = normalizarTexto(linha.titulo);
+    if (!tituloNormalizado) continue;
+
+    let pontuacao = 0;
+    if (tituloNormalizado === alvo) {
+      pontuacao = 100;
+    } else if (tituloNormalizado.includes(alvo) || alvo.includes(tituloNormalizado)) {
+      pontuacao = 80;
+    } else {
+      const palavrasTitulo = tituloNormalizado.split(' ');
+      const palavrasAlvo = alvo.split(' ');
+      const bateAlgumaPalavra = palavrasAlvo.some(p =>
+        p.length >= 4 && palavrasTitulo.some(pt => pt.length >= 4 && (pt.includes(p) || p.includes(pt)))
+      );
+      if (bateAlgumaPalavra) pontuacao = 50;
+    }
+
+    if (pontuacao > melhorPontuacao) {
+      melhorPontuacao = pontuacao;
+      melhorId = linha.id;
+    }
+  }
+
+  return melhorPontuacao >= 50 ? melhorId : null;
+}
+
 async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido) {
   const menu = configLoja.menuTexto;
   const agora = Date.now();
   const horasDesdeUltimoContato = estado?.ultimoContato ? (agora - estado.ultimoContato) / (1000 * 60 * 60) : Infinity;
   await atualizarUltimoContato(numeroCliente, phoneNumberId, agora);
 
-  // Conversa nova (ou já passou 24h sem contato): manda a saudação + menu raiz do zero
   if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
     await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
     await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
@@ -1021,7 +941,6 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
 
   const comando = (textoRecebido || '').trim().toLowerCase();
 
-  // "menu" funciona em QUALQUER momento pra voltar direto ao início
   if (comando === 'menu') {
     const estadoAntesDoComando = estado?.estadoMenuTexto || 'raiz';
     const veioDeOutroNo = estadoAntesDoComando !== 'raiz';
@@ -1030,7 +949,6 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
     return;
   }
 
-  // "finalizar" também funciona em QUALQUER momento (inclusive já em atendimento humano)
   if (comando === 'finalizar') {
     await finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja);
     return;
@@ -1038,30 +956,30 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
 
   const estadoAtual = estado?.estadoMenuTexto || 'raiz';
 
-  // "livre" = conversa passou pra um atendente humano; o bot não responde mais
-  // sozinho até o cliente digitar "menu" ou "finalizar"
   if (estadoAtual === 'livre') {
     return;
   }
 
-  // Cliente digitou texto solto em vez de tocar numa opção da lista —
-  // reenvia o menu atual pra ele poder tocar certinho
   const noAtual = menu[estadoAtual] || menu.raiz;
+
+  const idEncontrado = encontrarOpcaoPorTexto(noAtual, textoRecebido);
+  if (idEncontrado) {
+    await tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, idEncontrado);
+    return;
+  }
+
   const aviso = 'Por favor, toque em uma das opções do menu abaixo 👇 (ou digite *menu* pra recomeçar)';
   await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
   await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', aviso);
   await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, noAtual, true);
 }
 
-// Chamado quando o cliente TOCA numa opção da lista
 async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, idEscolhido) {
   const menu = configLoja.menuTexto;
   const estadoAtual = estado?.estadoMenuTexto || 'raiz';
 
   await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
 
-  // Já está em modo "aguardando atendente" (escolheu algo antes que precisa
-  // de humano) — não deixa clicar em nenhuma outra opção antiga da conversa
   if (estadoAtual === 'livre') {
     const aviso = 'Você já está em atendimento com o nosso time — aguarde nosso retorno por aqui mesmo. 😊\n\nSe quiser encerrar, digite *finalizar*.';
     await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
@@ -1072,20 +990,17 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
   const noAtual = menu[estadoAtual] || menu.raiz;
   const opcao = noAtual.opcoes?.[idEscolhido];
 
-  // Não deveria acontecer (só existem os ids que a gente manda na lista), mas por segurança:
   if (!opcao) {
     await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
     await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
     return;
   }
 
-  // Atalho especial: encerra o atendimento (igual "Encerrar atendimento" das outras lojas)
   if (opcao.especial === 'finalizar') {
     await finalizarAtendimentoTexto(numeroCliente, phoneNumberId, numeroEmpresa, configLoja);
     return;
   }
 
-  // Atalho especial: volta pro menu inicial
   if (opcao.especial === 'menu_inicial') {
     const veioDeOutroNo = estadoAtual !== 'raiz';
     await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz, veioDeOutroNo);
@@ -1100,11 +1015,6 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
     await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', opcao.texto);
   }
 
-  // Se o próximo passo não é "conversa com humano", manda a lista de lá.
-  // "repetido" = true quando o cliente já tinha visto esse mesmo menu antes
-  // (ex: depois de ver o catálogo, volta pro menu de "pedido" de novo) —
-  // nesse caso usa o texto alternativo (corpoRepetido) em vez de repetir a
-  // pergunta original.
   if (proximoEstado !== 'livre' && menu[proximoEstado]) {
     const repetido = proximoEstado === estadoAtual;
     await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu[proximoEstado], repetido);
@@ -1136,9 +1046,6 @@ async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa,
   await salvarMensagem(numero, phoneNumberId, 'empresa', resposta);
 }
 
-// ==========================================
-// Funções que chamam a API da Meta para enviar mensagens
-// ==========================================
 async function enviarMensagem(para, texto, numeroEmpresa, respostaWamid) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -1205,7 +1112,6 @@ async function enviarBotoes(para, corpo, botoes, numeroEmpresa) {
   return dados;
 }
 
-// Envia uma mensagem de mídia (foto, vídeo, áudio ou documento) já enviada pra Meta
 async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, nomeArquivo, respostaWamid) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -1240,7 +1146,6 @@ async function enviarMensagemMidia(para, numeroEmpresa, tipo, mediaId, legenda, 
   return dados;
 }
 
-// Envia uma REAÇÃO (emoji) a uma mensagem específica, pelo wamid dela
 async function enviarReacao(para, numeroEmpresa, wamidAlvo, emoji) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -1268,9 +1173,6 @@ async function enviarReacao(para, numeroEmpresa, wamidAlvo, emoji) {
   return dados;
 }
 
-// Marca uma mensagem do cliente como "lida" — é isso que faz o visto azulzinho
-// aparecer no WhatsApp dele. NUNCA chamar isso pra contato bloqueado: é
-// exatamente a chamada que a gente quer pular pra parecer que não foi visto.
 async function marcarComoLida(wamid, numeroEmpresa) {
   if (!wamid) return;
   try {
@@ -1295,8 +1197,6 @@ async function marcarComoLida(wamid, numeroEmpresa) {
   }
 }
 
-// Envia uma LISTA clicável do WhatsApp — um botão único que abre um menu
-// nativo por dentro (até 10 opções, sem precisar digitar número nenhum)
 async function enviarLista(para, numeroEmpresa, corpoTexto, textoBotao, linhas) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -1334,12 +1234,6 @@ async function enviarLista(para, numeroEmpresa, corpoTexto, textoBotao, linhas) 
   return dados;
 }
 
-
-// Envia uma mensagem de TEMPLATE aprovado — o único jeito de iniciar contato
-// com alguém que nunca falou com você (ou que já passou de 24h)
-// `valoresNomeados` é um objeto tipo { nome: 'João', pedido: '1234' } quando o
-// template usa variáveis com nome (ex: {{nome}}). Deixa null/undefined pra
-// templates sem variável nenhuma (como o hello_world).
 async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, chavesParametros, valoresNomeados) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
@@ -1377,8 +1271,7 @@ async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, chavesP
   }
   return dados;
 }
-// tentativas repetidas (a senha vem no cabeçalho x-admin-password)
-// ==========================================
+
 const MAX_TENTATIVAS = 5;
 const JANELA_MINUTOS = 10;
 const BLOQUEIO_MINUTOS = 15;
@@ -1430,15 +1323,7 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000);
 
-// ==========================================
-// Encerramento automático por inatividade (só pro fluxo de menu por lista).
-// Se o BOT mandou o menu e o cliente não faz nada por 30 min, encerra
-// sozinho. IMPORTANTE: isso só vale enquanto o cliente está navegando pelo
-// menu (esperando ELE responder) — nunca mexe em conversas no estado
-// "livre" (aguardando ATENDENTE humano), porque aí quem está devendo
-// resposta é você, não o cliente.
-// ==========================================
-const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000; // 30 minutos
+const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000;
 
 const MENSAGEM_ENCERRAMENTO_INATIVIDADE = `Como não recebemos um retorno à nossa última mensagem, este atendimento será encerrado.
 Não se preocupe! Caso ainda precise de ajuda ou tenha qualquer dúvida, basta entrar em contato conosco novamente. Será um prazer atendê-lo(a).
@@ -1458,13 +1343,11 @@ async function verificarConversasInativas() {
 
     for (const linha of r.rows) {
       const configLoja = pegarConfigLoja(linha.numero_empresa_exibicao);
-      if (configLoja.tipoFluxo !== 'texto') continue; // só se aplica ao fluxo por lista
+      if (configLoja.tipoFluxo !== 'texto') continue;
 
       try {
         await enviarMensagem(linha.numero, MENSAGEM_ENCERRAMENTO_INATIVIDADE, linha.phone_number_id);
         await salvarMensagem(linha.numero, linha.phone_number_id, 'empresa', MENSAGEM_ENCERRAMENTO_INATIVIDADE);
-        // ultimo_contato = 0 tira essa conversa da consulta acima, pra não
-        // ficar mandando a mesma mensagem de novo a cada verificação
         await pool.query(
           `UPDATE contatos SET ultimo_contato = 0, estado_menu_texto = 'raiz' WHERE numero = $1 AND phone_number_id = $2`,
           [linha.numero, linha.phone_number_id]
@@ -1479,12 +1362,8 @@ async function verificarConversasInativas() {
   }
 }
 
-// Confere a cada 5 minutos (o servidor precisa estar "acordado" pra isso rodar —
-// no plano free do Render, se ele estiver dormindo, essa checagem só roda de
-// novo quando alguma mensagem nova "acordar" o servidor)
 setInterval(verificarConversasInativas, 5 * 60 * 1000);
 
-// Lista todas as conversas (resumo)
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
@@ -1529,7 +1408,6 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
   }
 });
 
-// Mostra o histórico de uma conversa específica (cliente + número da empresa)
 app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) => {
   try {
     const { numero, phoneNumberId } = req.params;
@@ -1570,7 +1448,6 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
   }
 });
 
-// Serve o arquivo de uma mensagem de mídia (foto, vídeo, áudio, documento)
 app.get('/api/midia/:id', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(
@@ -1591,8 +1468,6 @@ app.get('/api/midia/:id', checarSenha, async (req, res) => {
   }
 });
 
-// Envia uma resposta manual de TEXTO para uma conversa (cliente + número da empresa)
-// Também é usada pra INICIAR uma conversa nova (o contato ainda pode nem existir no banco)
 app.post('/api/enviar', checarSenha, async (req, res) => {
   const { numero, phoneNumberId, texto, respostaParaId } = req.body;
   if (!numero || !texto) {
@@ -1614,7 +1489,6 @@ app.post('/api/enviar', checarSenha, async (req, res) => {
   }
 });
 
-// Envia um ARQUIVO (foto, vídeo, áudio ou documento) pra uma conversa
 app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req, res) => {
   const { numero, phoneNumberId, legenda, respostaParaId } = req.body;
   const arquivo = req.file;
@@ -1645,7 +1519,6 @@ app.post('/api/enviar-midia', checarSenha, upload.single('arquivo'), async (req,
   }
 });
 
-// Envia uma reação (emoji) a uma mensagem específica
 app.post('/api/reagir', checarSenha, async (req, res) => {
   const { numero, phoneNumberId, mensagemId, emoji } = req.body;
   if (!numero || !mensagemId) {
@@ -1668,19 +1541,16 @@ app.post('/api/reagir', checarSenha, async (req, res) => {
   }
 });
 
-// Adiciona um helper de leitura de wamid pelo id interno (usado ali em cima)
 async function pegarWamidPeloId(id) {
   if (!id) return null;
   const r = await pool.query(`SELECT wamid FROM mensagens WHERE id = $1`, [id]);
   return r.rows[0]?.wamid || null;
 }
 
-// Lista os templates aprovados disponíveis pra iniciar conversa
 app.get('/api/templates', checarSenha, (req, res) => {
   res.json(TEMPLATES_DISPONIVEIS);
 });
 
-// Envia um TEMPLATE aprovado — funciona mesmo com quem nunca falou com você
 app.post('/api/enviar-template', checarSenha, async (req, res) => {
   const { numero, phoneNumberId, templateNome, valores } = req.body;
   if (!numero || !templateNome) {
@@ -1712,7 +1582,6 @@ app.post('/api/enviar-template', checarSenha, async (req, res) => {
   }
 });
 
-// Finaliza o atendimento de uma conversa
 app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (req, res) => {
   const { numero, phoneNumberId } = req.params;
 
@@ -1732,7 +1601,6 @@ app.post('/api/conversas/:phoneNumberId/:numero/finalizar', checarSenha, async (
   }
 });
 
-// Bloqueia um contato: o bot para de responder automaticamente pra ele
 app.post('/api/conversas/:phoneNumberId/:numero/bloquear', checarSenha, async (req, res) => {
   const { numero, phoneNumberId } = req.params;
   try {
@@ -1745,7 +1613,6 @@ app.post('/api/conversas/:phoneNumberId/:numero/bloquear', checarSenha, async (r
   }
 });
 
-// Desbloqueia um contato
 app.post('/api/conversas/:phoneNumberId/:numero/desbloquear', checarSenha, async (req, res) => {
   const { numero, phoneNumberId } = req.params;
   try {
@@ -1812,16 +1679,10 @@ app.post('/api/registrar-numero', checarSenha, async (req, res) => {
   }
 });
 
-// ==========================================
-// Página da Inbox (HTML simples, sem framework)
-// ==========================================
 app.get('/inbox', (req, res) => {
   res.send(PAGINA_INBOX);
 });
 
-// ==========================================
-// Arquivos do PWA
-// ==========================================
 app.get('/manifest.json', (req, res) => {
   res.json({
     name: 'Inbox WhatsApp',
@@ -2298,9 +2159,6 @@ function atualizarSeletorPortal() {
   }
 }
 
-// Descobre, a partir das conversas já existentes, qual phoneNumberId (ID de
-// verdade da Meta) corresponde a cada número de exibição — usado pra saber
-// de qual loja mandar uma conversa nova
 function obterMapaPortalParaPhoneNumberId() {
   const mapa = {};
   ultimaLista.forEach(c => {
@@ -2343,7 +2201,6 @@ function abrirModalNovaConversa() {
   document.getElementById('modalNovaConversa').classList.add('aberto');
 }
 
-// Mostra um campo de texto pra cada variável do template escolhido (ex: nome, pedido, status...)
 function renderizarParametrosTemplate() {
   const nomeSelecionado = document.getElementById('novoTemplateSelect').value;
   const template = templatesDisponiveis.find(t => t.nome === nomeSelecionado);
@@ -2506,8 +2363,6 @@ function fecharConversaMobile() {
   document.querySelector('.container').classList.remove('mostrando-chat');
 }
 
-// Carrega o arquivo de uma mensagem de mídia (com autenticação) e coloca
-// num elemento (img/video/audio/link), com cache pra não baixar de novo
 function carregarMidiaEm(elemento, mensagemId, atributo) {
   if (cacheMidiaUrls.has(mensagemId)) {
     elemento[atributo] = cacheMidiaUrls.get(mensagemId);
@@ -2523,7 +2378,6 @@ function carregarMidiaEm(elemento, mensagemId, atributo) {
     .catch(() => {});
 }
 
-// Monta o elemento visual (imagem/vídeo/áudio/link de download) de uma mensagem de mídia
 function elementoMidia(m) {
   const container = document.createElement('div');
 
@@ -2559,8 +2413,8 @@ function atualizarBotaoBloqueio() {
   btn.classList.toggle('ativo', contatoBloqueado);
 }
 
-let mensagensCarregadas = []; // cache da conversa aberta, usado pra achar a mensagem citada numa resposta
-let respostaAtivaId = null;   // id da mensagem que está sendo respondida (barra "Respondendo")
+let mensagensCarregadas = [];
+let respostaAtivaId = null;
 
 function textoResumoMensagem(m) {
   if (!m) return '';
@@ -2593,7 +2447,6 @@ function atualizarMensagensSeAberta() {
         const div = document.createElement('div');
         div.className = 'msg ' + m.de;
 
-        // Botões de ação (responder / reagir), aparecem ao passar o mouse
         const acoes = document.createElement('div');
         acoes.className = 'msg-acoes';
         const btnResponder = document.createElement('button');
@@ -2608,7 +2461,6 @@ function atualizarMensagensSeAberta() {
         acoes.appendChild(btnReagir);
         div.appendChild(acoes);
 
-        // Citação da mensagem original, se essa for uma resposta
         if (m.respostaParaId) {
           const original = mensagensCarregadas.find(x => x.id === m.respostaParaId);
           const citacao = document.createElement('div');
@@ -2637,7 +2489,6 @@ function atualizarMensagensSeAberta() {
         horaDiv.textContent = new Date(m.hora).toLocaleString('pt-BR');
         div.appendChild(horaDiv);
 
-        // Reações (do cliente e/ou da empresa) num selinho no canto da bolha
         if (m.reacaoCliente || m.reacaoEmpresa) {
           const reacoes = document.createElement('div');
           reacoes.className = 'msg-reacoes';
@@ -2689,7 +2540,6 @@ function inserirEmoji(emoji) {
   autoRedimensionarTextarea(input);
 }
 
-// Enter manda a mensagem; Shift+Enter quebra linha (igual WhatsApp)
 function tratarTeclaTexto(event) {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -2697,13 +2547,11 @@ function tratarTeclaTexto(event) {
   }
 }
 
-// Deixa a caixa de texto crescer conforme o usuário digita várias linhas
 function autoRedimensionarTextarea(el) {
   el.style.height = 'auto';
   el.style.height = Math.min(el.scrollHeight, 120) + 'px';
 }
 
-// ---- Responder mensagem específica ----
 function responderMensagem(mensagemId) {
   const original = mensagensCarregadas.find(m => m.id === mensagemId);
   if (!original) return;
@@ -2723,7 +2571,6 @@ function rolarAteMensagem(mensagemId) {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-// ---- Reagir a uma mensagem ----
 let mensagemParaReagir = null;
 
 function abrirPainelReacao(mensagemId, event) {
@@ -2784,7 +2631,6 @@ function enviarResposta() {
     .catch(() => alert('Erro ao enviar mensagem'));
 }
 
-// ---- Prévia de mídia antes de enviar (igual WhatsApp: escolhe, vê, confirma) ----
 let arquivoParaEnviar = null;
 
 function arquivoSelecionadoParaPreview() {
@@ -2877,7 +2723,6 @@ function finalizarAtendimento() {
     .catch(() => alert('Erro ao finalizar atendimento'));
 }
 
-// Bloqueia ou desbloqueia o contato da conversa aberta
 function alternarBloqueio() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
 
