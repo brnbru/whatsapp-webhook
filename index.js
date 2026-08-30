@@ -81,34 +81,32 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
     menuTexto: {
       raiz: {
         corpo: `Olá! Eu sou a Chic, assistente virtual da DesejoChic 💜
-Produtos originais, exclusividade e sigilo total em cada detalhe.
 
-Escolha uma opção abaixo 👇`,
+Escolha uma opção para prosseguir:`,
+        // Mostrado quando o cliente volta pro menu inicial depois de já ter
+        // visto uma resposta informativa (ex: depois de ver a entrega/retirada)
+        corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
           { id: 'pedido', titulo: '🛍️ Fazer um pedido' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
-          { id: 'entrega', titulo: '🚚 Entrega ou retirada' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
           { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
         ],
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail 
-para sac@desejochic.com.br com o número do seu pedido e uma 
-descrição sobre a questão.`,
+            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail para sac@desejochic.com.br com o número do seu pedido e uma descrição sobre a questão`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Para combinarmos a entrega ou retirada do seu pedido em Porto Alegre, 
-me envie:
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através de nosso site.
 
-- Número do pedido
-- Endereço (se for entrega) ou horário de preferência (se for retirada)
+https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-Vamos confirmar com você os detalhes em seguida.`,
-            ir: 'livre',
+0️⃣ Voltar ao menu`,
+            ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
           finalizar: { especial: 'finalizar' },
@@ -117,6 +115,9 @@ Vamos confirmar com você os detalhes em seguida.`,
 
       pedido: {
         corpo: 'Como você prefere prosseguir?',
+        // Mostrado quando o cliente volta pra esse mesmo menu de novo
+        // (ex: depois de ver o catálogo ou as formas de pagamento)
+        corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
           { id: 'catalogo', titulo: '🛒 Ver catálogo' },
@@ -131,15 +132,19 @@ Vamos confirmar com você os detalhes em seguida.`,
             texto: `Todo o catálogo e as compras são feitos direto pelo nosso site:
 🔗 desejochic.com.br
 
-Lá você vê fotos, opções e finaliza sua compra com total segurança e discrição.`,
+Lá você vê fotos, opções e finaliza sua compra com total segurança e discrição.
+
+0️⃣ Voltar ao menu`,
             ir: 'pedido',
           },
           buscar: {
             texto: `Sem problema! Me conte em poucas palavras o que você procura 
 (tipo de produto, uso, preferência de cor/tamanho, etc).
 
-Um de nossos atendentes vai te responder com sugestões 
-em até 1-4 horas úteis.`,
+E um de nossos atendentes vai te responder com sugestões 
+em até 1-4 horas úteis.
+
+0️⃣ Voltar ao menu`,
             ir: 'livre',
           },
           duvida_produto: {
@@ -159,7 +164,9 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
 - Frete grátis para todo o Brasil
 
 Todas as compras são feitas com segurança direto no site: 
-desejochic.com.br`,
+desejochic.com.br
+
+0️⃣ Voltar ao menu`,
             ir: 'pedido',
           },
           menu_inicial: { especial: 'menu_inicial' },
@@ -169,6 +176,7 @@ desejochic.com.br`,
 
       duvidas: {
         corpo: 'Sobre o que você gostaria de saber?',
+        corpoRepetido: 'Mais alguma dúvida?',
         botao: 'Ver opções',
         linhas: [
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
@@ -180,27 +188,26 @@ desejochic.com.br`,
         ],
         opcoes: {
           embalagem: {
-            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos 
-em embalagem neutra, sem qualquer identificação da loja por fora, e 
-nota fiscal sem descrição do produto. Ninguém além de você sabe o 
-que está na caixa!`,
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
+Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"
+
+0️⃣ Voltar ao menu`,
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX com 10% de desconto, ou no cartão de crédito 
-em até 12x. Tudo diretamente em nosso site www.desejochic.com.br 
-com segurança!`,
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!
+
+0️⃣ Voltar ao menu`,
             ir: 'duvidas',
           },
           frete: {
-            texto: `Possuímos frete grátis* para todo o Brasil. O prazo de entrega varia 
-conforme sua região e pode ser calculado na página do produto ou 
-durante a finalização da compra!`,
+            texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!
+
+0️⃣ Voltar ao menu`,
             ir: 'duvidas',
           },
           trocas: {
-            texto: `Para saber mais sobre nossa política de trocas e devoluções acesse:
-https://www.desejochic.com.br/trocas-e-devolucoes/`,
+            texto: `Para saber mais sobre nossa política de trocas e devoluções acesse https://www.desejochic.com.br/trocas-e-devolucoes/`,
             ir: 'duvidas',
           },
           menu_inicial: { especial: 'menu_inicial' },
@@ -411,12 +418,16 @@ async function pegarEstadoContato(numero, phoneNumberId) {
   };
 }
 
-// Grava em qual "nó" do menu de texto (raiz, pedido, duvidas, livre...) essa conversa está
+// Grava em qual "nó" do menu de texto (raiz, pedido, duvidas, livre...) essa
+// conversa está. Também controla em qual aba da inbox ela aparece: enquanto
+// o cliente ainda está navegando sozinho pelo menu, fica em "Esperando"; só
+// quando cai em "livre" (precisa de um atendente humano) é que vai pra "Entrada".
 async function definirEstadoMenuTexto(numero, phoneNumberId, estadoMenuTexto) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  const precisaDeAtendente = estadoMenuTexto === 'livre';
   await pool.query(
-    `UPDATE contatos SET estado_menu_texto = $1 WHERE numero = $2 AND phone_number_id = $3`,
-    [estadoMenuTexto, numero, idEmpresa]
+    `UPDATE contatos SET estado_menu_texto = $1, aguardando_menu = $2 WHERE numero = $3 AND phone_number_id = $4`,
+    [estadoMenuTexto, !precisaDeAtendente, numero, idEmpresa]
   );
 }
 
@@ -724,9 +735,11 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
 // "Finalizar atendimento" disponíveis dentro de cada nível da lista.
 // ==========================================
 
-// Manda a lista de um "nó" do menu e marca que a conversa está esperando ali
-async function enviarNoMenuTexto(numero, phoneNumberId, numeroEmpresa, no) {
-  await enviarLista(numero, numeroEmpresa, no.corpo, no.botao, no.linhas);
+// Manda a lista de um "nó" do menu. `repetido` = true usa o texto alternativo
+// (corpoRepetido), pra não repetir a mesma abertura quando o cliente já viu esse menu antes
+async function enviarNoMenuTexto(numero, phoneNumberId, numeroEmpresa, no, repetido) {
+  const corpo = (repetido && no.corpoRepetido) ? no.corpoRepetido : no.corpo;
+  await enviarLista(numero, numeroEmpresa, corpo, no.botao, no.linhas);
   await salvarMensagem(numero, phoneNumberId, 'empresa', '[Menu enviado: ' + no.linhas.map(l => l.titulo).join(' / ') + ']');
 }
 
@@ -750,7 +763,9 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
 
   // "menu" funciona em QUALQUER momento pra voltar direto ao início
   if (comando === 'menu') {
-    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    const estadoAntesDoComando = estado?.estadoMenuTexto || 'raiz';
+    const veioDeOutroNo = estadoAntesDoComando !== 'raiz';
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz, veioDeOutroNo);
     await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
     return;
   }
@@ -769,17 +784,27 @@ async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpr
   const aviso = 'Por favor, toque em uma das opções do menu abaixo 👇 (ou digite *menu* pra recomeçar)';
   await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
   await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', aviso);
-  await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, noAtual);
+  await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, noAtual, true);
 }
 
 // Chamado quando o cliente TOCA numa opção da lista
 async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, idEscolhido) {
   const menu = configLoja.menuTexto;
   const estadoAtual = estado?.estadoMenuTexto || 'raiz';
-  const noAtual = menu[estadoAtual] || menu.raiz;
-  const opcao = noAtual.opcoes?.[idEscolhido];
 
   await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
+
+  // Já está em modo "aguardando atendente" (escolheu algo antes que precisa
+  // de humano) — não deixa clicar em nenhuma outra opção antiga da conversa
+  if (estadoAtual === 'livre') {
+    const aviso = 'Você já está em atendimento com o nosso time — aguarde nosso retorno por aqui mesmo. 😊\n\nSe quiser recomeçar, digite *menu*.';
+    await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
+    await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', aviso);
+    return;
+  }
+
+  const noAtual = menu[estadoAtual] || menu.raiz;
+  const opcao = noAtual.opcoes?.[idEscolhido];
 
   // Não deveria acontecer (só existem os ids que a gente manda na lista), mas por segurança:
   if (!opcao) {
@@ -801,7 +826,8 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
 
   // Atalho especial: volta pro menu inicial
   if (opcao.especial === 'menu_inicial') {
-    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    const veioDeOutroNo = estadoAtual !== 'raiz';
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz, veioDeOutroNo);
     await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
     return;
   }
@@ -813,11 +839,14 @@ async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa
     await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', opcao.texto);
   }
 
-  // Se o próximo passo não é "conversa com humano", manda a lista de lá
-  // (funciona tanto pra ir pra outro menu quanto pra ficar no mesmo, tipo
-  // depois de ver o catálogo, reabre a lista de "pedido" pra escolher de novo)
+  // Se o próximo passo não é "conversa com humano", manda a lista de lá.
+  // "repetido" = true quando o cliente já tinha visto esse mesmo menu antes
+  // (ex: depois de ver o catálogo, volta pro menu de "pedido" de novo) —
+  // nesse caso usa o texto alternativo (corpoRepetido) em vez de repetir a
+  // pergunta original.
   if (proximoEstado !== 'livre' && menu[proximoEstado]) {
-    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu[proximoEstado]);
+    const repetido = proximoEstado === estadoAtual;
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu[proximoEstado], repetido);
   }
 
   await definirEstadoMenuTexto(numeroCliente, phoneNumberId, proximoEstado);
