@@ -57,6 +57,9 @@ const CONFIG_LOJAS = {
   // ---- DesejoChic -----------------------------------------------------
   '555199171251': {
     nomeEmpresa: 'DesejoChic',
+    // 'texto' = menu conversacional por LISTA clicável (a Chic). As outras
+    // lojas continuam com 'botoes' (o menu antigo de 3 botões).
+    tipoFluxo: 'texto',
     mensagens: {
       boasVindas: `Olá! 😊 Obrigada por entrar em contato com a DesejoChic.
 
@@ -67,6 +70,143 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
       encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
       naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
       jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+    // Árvore do menu de LISTA da Chic. Cada "nó" tem:
+    // - corpo: o texto mostrado acima do botão que abre a lista
+    // - botao: o texto do botão único que abre a lista (máx. 20 caracteres)
+    // - linhas: as opções que aparecem dentro da lista (máx. 24 caract. no título)
+    // - opcoes: o que fazer quando o cliente toca em cada linha (mesmo "id")
+    // "ir" diz pra qual nó vai depois. "livre" = conversa passa pra um humano,
+    // o bot para de responder sozinho até o cliente tocar em "Menu inicial" de novo.
+    menuTexto: {
+      raiz: {
+        corpo: `Olá! Eu sou a Chic, assistente virtual da DesejoChic 💜
+Produtos originais, exclusividade e sigilo total em cada detalhe.
+
+Escolha uma opção abaixo 👇`,
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'pedido', titulo: '🛍️ Fazer um pedido' },
+          { id: 'posvenda', titulo: '📦 Pós-venda' },
+          { id: 'entrega', titulo: '🚚 Entrega ou retirada' },
+          { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
+          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+        ],
+        opcoes: {
+          pedido: { ir: 'pedido' },
+          posvenda: {
+            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail 
+para sac@desejochic.com.br com o número do seu pedido e uma 
+descrição sobre a questão.`,
+            ir: 'livre',
+          },
+          entrega: {
+            texto: `Para combinarmos a entrega ou retirada do seu pedido em Porto Alegre, 
+me envie:
+
+- Número do pedido
+- Endereço (se for entrega) ou horário de preferência (se for retirada)
+
+Vamos confirmar com você os detalhes em seguida.`,
+            ir: 'livre',
+          },
+          duvidas: { ir: 'duvidas' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      pedido: {
+        corpo: 'Como você prefere prosseguir?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'buscar', titulo: '🔍 Buscar produto' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'formas_pagto', titulo: '💳 Pagamento e parcelas' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+        ],
+        opcoes: {
+          catalogo: {
+            texto: `Todo o catálogo e as compras são feitos direto pelo nosso site:
+🔗 desejochic.com.br
+
+Lá você vê fotos, opções e finaliza sua compra com total segurança e discrição.`,
+            ir: 'pedido',
+          },
+          buscar: {
+            texto: `Sem problema! Me conte em poucas palavras o que você procura 
+(tipo de produto, uso, preferência de cor/tamanho, etc).
+
+Um de nossos atendentes vai te responder com sugestões 
+em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          duvida_produto: {
+            texto: `Claro! Para te ajudar melhor, por favor, me envie:
+
+- Nome ou link do produto
+- Sua dúvida (funcionamento, tamanho, material, bateria, etc.)
+
+Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          formas_pagto: {
+            texto: `💳 Formas de pagamento:
+
+- PIX com 10% de desconto
+- Cartão de crédito parcelado em até 12x
+- Frete grátis para todo o Brasil
+
+Todas as compras são feitas com segurança direto no site: 
+desejochic.com.br`,
+            ir: 'pedido',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      duvidas: {
+        corpo: 'Sobre o que você gostaria de saber?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
+          { id: 'pagamento', titulo: '💳 Formas de pagamento' },
+          { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar atendimento' },
+        ],
+        opcoes: {
+          embalagem: {
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos 
+em embalagem neutra, sem qualquer identificação da loja por fora, e 
+nota fiscal sem descrição do produto. Ninguém além de você sabe o 
+que está na caixa!`,
+            ir: 'duvidas',
+          },
+          pagamento: {
+            texto: `Você pode pagar via PIX com 10% de desconto, ou no cartão de crédito 
+em até 12x. Tudo diretamente em nosso site www.desejochic.com.br 
+com segurança!`,
+            ir: 'duvidas',
+          },
+          frete: {
+            texto: `Possuímos frete grátis* para todo o Brasil. O prazo de entrega varia 
+conforme sua região e pode ser calculado na página do produto ou 
+durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          trocas: {
+            texto: `Para saber mais sobre nossa política de trocas e devoluções acesse:
+https://www.desejochic.com.br/trocas-e-devolucoes/`,
+            ir: 'duvidas',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
     },
   },
 
@@ -180,6 +320,9 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_empresa TEXT;`);
   // resposta_para_id: se essa mensagem é uma resposta a outra, guarda o ID dela aqui
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS resposta_para_id INTEGER;`);
+  // Estado do menu de texto (fluxo "Chic" da DesejoChic) — em qual "nó" da
+  // árvore de menu essa conversa está agora (raiz, pedido, duvidas, livre...)
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS estado_menu_texto TEXT;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
@@ -253,7 +396,7 @@ async function definirReacaoPorWamid(wamid, de, emoji) {
 async function pegarEstadoContato(numero, phoneNumberId) {
   const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
   const r = await pool.query(
-    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, numero_empresa_exibicao, bloqueado
+    `SELECT ultimo_contato, aguardando_menu, opcao_escolhida, numero_empresa_exibicao, bloqueado, estado_menu_texto
      FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
     [numero, idEmpresa]
   );
@@ -264,7 +407,17 @@ async function pegarEstadoContato(numero, phoneNumberId) {
     opcaoEscolhida: r.rows[0].opcao_escolhida,
     numeroEmpresaExibicao: r.rows[0].numero_empresa_exibicao,
     bloqueado: r.rows[0].bloqueado,
+    estadoMenuTexto: r.rows[0].estado_menu_texto,
   };
+}
+
+// Grava em qual "nó" do menu de texto (raiz, pedido, duvidas, livre...) essa conversa está
+async function definirEstadoMenuTexto(numero, phoneNumberId, estadoMenuTexto) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  await pool.query(
+    `UPDATE contatos SET estado_menu_texto = $1 WHERE numero = $2 AND phone_number_id = $3`,
+    [estadoMenuTexto, numero, idEmpresa]
+  );
 }
 
 async function atualizarUltimoContato(numero, phoneNumberId, timestamp) {
@@ -450,6 +603,23 @@ app.post('/webhook', async (req, res) => {
     // porque contato bloqueado já retornou (return) lá em cima
     await marcarComoLida(wamidRecebido, numeroEmpresa);
 
+    // ---- Cliente tocou numa opção da LISTA (fluxo Chic, só pra lojas com tipoFluxo 'texto') ----
+    if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'list_reply' && configLoja.tipoFluxo === 'texto') {
+      const idEscolhido = mensagem.interactive.list_reply.id;
+      const tituloEscolhido = mensagem.interactive.list_reply.title;
+
+      await salvarMensagem(numeroCliente, phoneNumberId, 'cliente', `Selecionou: ${tituloEscolhido}`, null, { wamid: wamidRecebido, respostaParaId });
+      notificarTodosPorPush({
+        title: (nomeCliente || numeroCliente) + ' • ' + configLoja.nomeEmpresa,
+        body: `Selecionou: ${tituloEscolhido}`,
+        tag: phoneNumberId + '|' + numeroCliente,
+        data: { numero: numeroCliente, phoneNumberId },
+      }).catch(erro => console.error('Erro ao notificar por push:', erro));
+
+      await tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, idEscolhido);
+      return;
+    }
+
     // ---- Cliente clicou em um botão do menu (Vendas / Pós-venda / Encerrar) ----
     if (mensagem.type === 'interactive' && mensagem.interactive?.type === 'button_reply') {
       const botaoId = mensagem.interactive.button_reply.id;
@@ -507,6 +677,13 @@ app.post('/webhook', async (req, res) => {
       data: { numero: numeroCliente, phoneNumberId },
     }).catch(erro => console.error('Erro ao notificar por push:', erro));
 
+    // ---- Loja com fluxo de menu por TEXTO (ex: DesejoChic / Chic) ----
+    // Segue um caminho totalmente diferente do menu de botões antigo
+    if (configLoja.tipoFluxo === 'texto') {
+      await tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido);
+      return;
+    }
+
     // O menu foi enviado e o cliente digitou/mandou algo em vez de clicar num botão
     if (estado?.aguardandoMenu && !estado?.opcaoEscolhida) {
       await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
@@ -539,6 +716,111 @@ async function enviarMenu(numero, numeroEmpresa, configLoja) {
   ], numeroEmpresa);
   await salvarMensagem(numero, numeroEmpresa, 'empresa', '[Menu enviado: Vendas / Pós-venda / Encerrar atendimento]');
   await definirEstadoMenu(numero, numeroEmpresa, true, null);
+}
+
+// ==========================================
+// Motor do menu por LISTA CLICÁVEL (fluxo "Chic" da DesejoChic) — o cliente
+// toca nas opções, sem digitar número nenhum. Tem "Menu inicial" e
+// "Finalizar atendimento" disponíveis dentro de cada nível da lista.
+// ==========================================
+
+// Manda a lista de um "nó" do menu e marca que a conversa está esperando ali
+async function enviarNoMenuTexto(numero, phoneNumberId, numeroEmpresa, no) {
+  await enviarLista(numero, numeroEmpresa, no.corpo, no.botao, no.linhas);
+  await salvarMensagem(numero, phoneNumberId, 'empresa', '[Menu enviado: ' + no.linhas.map(l => l.titulo).join(' / ') + ']');
+}
+
+// Chamado quando chega uma mensagem de TEXTO SOLTO (não um toque na lista).
+// Só existe pra tratar a saudação inicial, o comando "menu", e avisar o
+// cliente pra tocar numa opção em vez de digitar, quando fizer sentido.
+async function tratarFluxoTextoMensagem(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, textoRecebido) {
+  const menu = configLoja.menuTexto;
+  const agora = Date.now();
+  const horasDesdeUltimoContato = estado?.ultimoContato ? (agora - estado.ultimoContato) / (1000 * 60 * 60) : Infinity;
+  await atualizarUltimoContato(numeroCliente, phoneNumberId, agora);
+
+  // Conversa nova (ou já passou 24h sem contato): manda a saudação + menu raiz do zero
+  if (horasDesdeUltimoContato >= HORAS_PARA_RESETAR) {
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    return;
+  }
+
+  const comando = (textoRecebido || '').trim().toLowerCase();
+
+  // "menu" funciona em QUALQUER momento pra voltar direto ao início
+  if (comando === 'menu') {
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    return;
+  }
+
+  const estadoAtual = estado?.estadoMenuTexto || 'raiz';
+
+  // "livre" = conversa passou pra um atendente humano; o bot não responde mais
+  // sozinho até o cliente tocar em "Menu inicial" ou digitar "menu"
+  if (estadoAtual === 'livre') {
+    return;
+  }
+
+  // Cliente digitou texto solto em vez de tocar numa opção da lista —
+  // reenvia o menu atual pra ele poder tocar certinho
+  const noAtual = menu[estadoAtual] || menu.raiz;
+  const aviso = 'Por favor, toque em uma das opções do menu abaixo 👇 (ou digite *menu* pra recomeçar)';
+  await enviarMensagem(numeroCliente, aviso, numeroEmpresa);
+  await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', aviso);
+  await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, noAtual);
+}
+
+// Chamado quando o cliente TOCA numa opção da lista
+async function tratarFluxoTextoOpcao(numeroCliente, phoneNumberId, numeroEmpresa, configLoja, estado, idEscolhido) {
+  const menu = configLoja.menuTexto;
+  const estadoAtual = estado?.estadoMenuTexto || 'raiz';
+  const noAtual = menu[estadoAtual] || menu.raiz;
+  const opcao = noAtual.opcoes?.[idEscolhido];
+
+  await atualizarUltimoContato(numeroCliente, phoneNumberId, Date.now());
+
+  // Não deveria acontecer (só existem os ids que a gente manda na lista), mas por segurança:
+  if (!opcao) {
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    return;
+  }
+
+  // Atalho especial: encerra o atendimento (igual "Encerrar atendimento" das outras lojas)
+  if (opcao.especial === 'finalizar') {
+    const encerramento = configLoja.mensagens?.encerramento || 'Atendimento encerrado. Se precisar, é só chamar de novo! 😊';
+    await enviarMensagem(numeroCliente, encerramento, numeroEmpresa);
+    await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', encerramento);
+    // Reseta o controle de 24h: próxima mensagem do cliente é tratada como conversa nova
+    await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numeroCliente, phoneNumberId]);
+    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    return;
+  }
+
+  // Atalho especial: volta pro menu inicial
+  if (opcao.especial === 'menu_inicial') {
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu.raiz);
+    await definirEstadoMenuTexto(numeroCliente, phoneNumberId, 'raiz');
+    return;
+  }
+
+  const proximoEstado = opcao.ir;
+
+  if (opcao.texto) {
+    await enviarMensagem(numeroCliente, opcao.texto, numeroEmpresa);
+    await salvarMensagem(numeroCliente, phoneNumberId, 'empresa', opcao.texto);
+  }
+
+  // Se o próximo passo não é "conversa com humano", manda a lista de lá
+  // (funciona tanto pra ir pra outro menu quanto pra ficar no mesmo, tipo
+  // depois de ver o catálogo, reabre a lista de "pedido" pra escolher de novo)
+  if (proximoEstado !== 'livre' && menu[proximoEstado]) {
+    await enviarNoMenuTexto(numeroCliente, phoneNumberId, numeroEmpresa, menu[proximoEstado]);
+  }
+
+  await definirEstadoMenuTexto(numeroCliente, phoneNumberId, proximoEstado);
 }
 
 async function tratarBotaoClicado(numero, phoneNumberId, botaoId, numeroEmpresa, configLoja) {
@@ -721,6 +1003,45 @@ async function marcarComoLida(wamid, numeroEmpresa) {
   } catch (erro) {
     console.error('Erro ao marcar como lida:', erro);
   }
+}
+
+// Envia uma LISTA clicável do WhatsApp — um botão único que abre um menu
+// nativo por dentro (até 10 opções, sem precisar digitar número nenhum)
+async function enviarLista(para, numeroEmpresa, corpoTexto, textoBotao, linhas) {
+  const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
+
+  const resposta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: para,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: corpoTexto },
+        action: {
+          button: textoBotao,
+          sections: [{
+            title: 'Opções',
+            rows: linhas.map(l => ({ id: l.id, title: l.titulo, description: l.descricao || undefined })),
+          }],
+        },
+      },
+    }),
+  });
+
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    console.error('Erro ao enviar lista:', dados);
+    throw new Error(JSON.stringify(dados));
+  } else {
+    console.log('Lista enviada para', para);
+  }
+  return dados;
 }
 
 
