@@ -101,11 +101,21 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -181,11 +191,21 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           motoboy_retirada: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
@@ -236,11 +256,21 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.multiprazer.com.br/entrega-via-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -316,11 +346,21 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           motoboy_retirada: {
-            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.multiprazer.com.br/entrega-via-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
@@ -371,11 +411,21 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -451,11 +501,21 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           motoboy_retirada: {
-            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
 
+Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+*🛵 Entrega Expressa via Motoboy*
+- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
+- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
+- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
+- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+
+*🏬 Retirada na Loja*
+- Deve ser feita *pela pessoa cadastrada no checkout*
+- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
