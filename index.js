@@ -110,11 +110,11 @@ https://www.desejochic.com.br/entrega-expressa-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
@@ -200,11 +200,11 @@ https://www.desejochic.com.br/entrega-expressa-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
@@ -265,11 +265,11 @@ https://www.multiprazer.com.br/entrega-via-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
@@ -355,11 +355,11 @@ https://www.multiprazer.com.br/entrega-via-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
@@ -420,11 +420,11 @@ https://www.satisfeel.com.br/entrega-expressa-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'raiz',
           },
@@ -510,11 +510,11 @@ https://www.satisfeel.com.br/entrega-expressa-motoboy/
 - Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
 - Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
 - A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos — tudo já é processado no site
+- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
 
 *🏬 Retirada na Loja*
 - Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG, CPF ou CNH)
+- É necessário apresentar um documento com foto (RG ou CNH)
 - Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
