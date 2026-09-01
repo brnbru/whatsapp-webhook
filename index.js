@@ -90,7 +90,7 @@ Escolha uma opção para prosseguir:`,
         linhas: [
           { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
-          { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
@@ -101,21 +101,11 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -171,7 +161,6 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
-          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -188,24 +177,6 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
-            ir: 'duvidas',
-          },
-          motoboy_retirada: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
-
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
-https://www.desejochic.com.br/entrega-expressa-motoboy/
-
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
@@ -245,7 +216,7 @@ Escolha uma opção para prosseguir:`,
         linhas: [
           { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
-          { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
@@ -256,21 +227,11 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.multiprazer.com.br/entrega-via-motoboy/
 
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -326,7 +287,6 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
-          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -343,24 +303,6 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
-            ir: 'duvidas',
-          },
-          motoboy_retirada: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
-
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
-https://www.multiprazer.com.br/entrega-via-motoboy/
-
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
@@ -400,7 +342,7 @@ Escolha uma opção para prosseguir:`,
         linhas: [
           { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
-          { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
+          { id: 'entrega', titulo: '🚚 Entrega e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
@@ -411,21 +353,11 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
+            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -481,7 +413,6 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           { id: 'embalagem', titulo: '📦 Embalagem discreta' },
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Prazo e frete' },
-          { id: 'motoboy_retirada', titulo: '🛵 Motoboy e retirada' },
           { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
@@ -498,24 +429,6 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           frete: {
             texto: `Possuímos frete é grátis* para todo o Brasil. O prazo de entrega varia conforme sua região e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
-            ir: 'duvidas',
-          },
-          motoboy_retirada: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy ou, se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! 
-
-Todos os pedidos devem ser previamente realizados e pagos através do nosso site:
-https://www.satisfeel.com.br/entrega-expressa-motoboy/
-
-*🛵 Entrega Expressa via Motoboy*
-- Pedidos feitos *até as 13h* → entregues *no mesmo dia*, entre 13h e 18h
-- Pedidos feitos *após as 13h* → entregues *no próximo dia útil*, entre 13h e 18h
-- A entrega é feita em embalagem 100% discreta, sem qualquer identificação da loja
-- O motoboy não está autorizado a receber pagamentos, tudo já é processado no site
-
-*🏬 Retirada na Loja*
-- Deve ser feita *pela pessoa cadastrada no checkout*
-- É necessário apresentar um documento com foto (RG ou CNH)
-- Assim que o pagamento for confirmado, enviaremos o endereço e as instruções de retirada por e-mail e WhatsApp`,
             ir: 'duvidas',
           },
           trocas: {
@@ -598,6 +511,10 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_cliente TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_empresa TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS resposta_para_id INTEGER;`);
+  // status_envio: enviado/entregue/lida/falhou — vem dos avisos de status que a
+  // Meta manda pra QUALQUER mensagem desse número, mesmo as que outro sistema
+  // mandou (tipo um plugin de loja usando o mesmo número)
+  await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS status_envio TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS estado_menu_texto TEXT;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
@@ -655,6 +572,46 @@ async function pegarIdPeloWamid(wamid) {
 async function definirWamid(mensagemId, wamid) {
   if (!wamid) return;
   await pool.query(`UPDATE mensagens SET wamid = $1 WHERE id = $2`, [wamid, mensagemId]);
+}
+
+// A Meta manda esse aviso pra QUALQUER mensagem enviada por esse número —
+// mesmo as que a gente não mandou pela nossa própria inbox (ex: enviadas
+// por um plugin de loja usando o mesmo WhatsApp Business). Isso serve pra
+// confirmar que uma mensagem de fato saiu, foi entregue e foi lida.
+async function tratarAtualizacaoDeStatus(status, value) {
+  const wamid = status.id;
+  if (!wamid) return;
+
+  const numeroCliente = status.recipient_id;
+  const phoneNumberId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
+  const numeroEmpresaExibicao = value?.metadata?.display_phone_number;
+  const statusTexto = status.status; // sent, delivered, read, failed
+
+  let idMensagem = await pegarIdPeloWamid(wamid);
+
+  // Não temos essa mensagem salva — provavelmente foi enviada por outro
+  // sistema (ex: o plugin da loja), não pela nossa inbox. Registra ela
+  // agora mesmo assim, pra você conseguir ver que ela existiu.
+  if (!idMensagem) {
+    await garantirContato(numeroCliente, null, phoneNumberId, numeroEmpresaExibicao);
+    idMensagem = await salvarMensagem(
+      numeroCliente,
+      phoneNumberId,
+      'empresa',
+      '[Mensagem enviada por outro sistema — ex: plugin da loja]',
+      null,
+      { wamid }
+    );
+  }
+
+  await pool.query(`UPDATE mensagens SET status_envio = $1 WHERE id = $2`, [statusTexto, idMensagem]);
+
+  if (statusTexto === 'failed' && status.errors?.[0]?.title) {
+    await pool.query(
+      `UPDATE mensagens SET texto = texto || $1 WHERE id = $2`,
+      [' — ⚠️ ' + status.errors[0].title, idMensagem]
+    );
+  }
 }
 
 async function definirReacaoPorWamid(wamid, de, emoji) {
@@ -813,6 +770,15 @@ app.post('/webhook', async (req, res) => {
     const changes = entry?.changes?.[0];
     const value = changes?.value;
     const mensagem = value?.messages?.[0];
+
+    // ---- Aviso de status de entrega (enviado/entregue/lida/falhou) ----
+    // Isso chega pra QUALQUER mensagem enviada por esse número, inclusive
+    // as que vieram de outro sistema (ex: plugin da loja)
+    const statusAtualizacao = value?.statuses?.[0];
+    if (!mensagem && statusAtualizacao) {
+      await tratarAtualizacaoDeStatus(statusAtualizacao, value);
+      return;
+    }
 
     if (!mensagem) return;
 
@@ -1412,12 +1378,8 @@ setInterval(() => {
 
 const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000;
 
-// Espaçamento em branco entre parágrafos (linha vazia extra) pra ficar mais
-// legível no WhatsApp, conforme pedido
 const MENSAGEM_ENCERRAMENTO_INATIVIDADE = `Como não recebemos um retorno à nossa última mensagem, este atendimento será encerrado.
-
 Não se preocupe! Caso ainda precise de ajuda ou tenha qualquer dúvida, basta entrar em contato conosco novamente. Será um prazer atendê-lo(a).
-
 Agradecemos pelo contato e desejamos um excelente dia! 😊`;
 
 async function verificarConversasInativas() {
@@ -1511,7 +1473,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
     }
 
     const msgs = await pool.query(
-      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome, reacao_cliente, reacao_empresa, resposta_para_id FROM mensagens
+      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome, reacao_cliente, reacao_empresa, resposta_para_id, status_envio FROM mensagens
        WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
       [numero, phoneNumberId]
     );
@@ -1531,6 +1493,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
         reacaoCliente: m.reacao_cliente,
         reacaoEmpresa: m.reacao_empresa,
         respostaParaId: m.resposta_para_id,
+        statusEnvio: m.status_envio,
       })),
     });
   } catch (erro) {
@@ -2518,6 +2481,19 @@ function legendaResumoTipo(tipo) {
   return mapa[tipo] || '';
 }
 
+// Mostra um selinho de status (✓ enviado, ✓✓ entregue, ✓✓ azul = lida, ⚠️ falhou)
+// pra mensagens da empresa — inclusive as que vieram de outro sistema (ex: loja)
+function textoStatusEnvio(m) {
+  if (m.de !== 'empresa' || !m.statusEnvio) return '';
+  const mapa = {
+    sent: ' ✓',
+    delivered: ' ✓✓',
+    read: ' ✓✓ (lida)',
+    failed: ' ⚠️ falhou',
+  };
+  return mapa[m.statusEnvio] || '';
+}
+
 function atualizarMensagensSeAberta() {
   if (!numeroAtivo || !phoneNumberIdAtivo) return;
   fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), { headers: { 'x-admin-password': senha } })
@@ -2577,7 +2553,7 @@ function atualizarMensagensSeAberta() {
 
         const horaDiv = document.createElement('div');
         horaDiv.className = 'hora';
-        horaDiv.textContent = new Date(m.hora).toLocaleString('pt-BR');
+        horaDiv.textContent = new Date(m.hora).toLocaleString('pt-BR') + textoStatusEnvio(m);
         div.appendChild(horaDiv);
 
         if (m.reacaoCliente || m.reacaoEmpresa) {
