@@ -445,6 +445,13 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
 
 const CONFIG_LOJA_PADRAO = CONFIG_LOJAS['555199171251'];
 
+// ==========================================
+// FUNCIONÁRIOS — pra poder atribuir uma conversa a alguém específico da
+// equipe, igual a Umbler. É só editar essa lista (nome de cada um) e salvar
+// o arquivo — não precisa mexer em mais nada.
+// ==========================================
+const FUNCIONARIOS = ['João', 'Maria', 'Ana'];
+
 validarLimitesMenuTexto(CONFIG_LOJAS);
 
 const TEMPLATES_DISPONIVEIS = [
@@ -516,6 +523,12 @@ async function iniciarBanco() {
   // mandou (tipo um plugin de loja usando o mesmo número)
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS status_envio TEXT;`);
   await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS estado_menu_texto TEXT;`);
+  // coluna_manual: quando preenchido, força a conversa numa aba específica
+  // (entrada/esperando/finalizados), ignorando a lógica automática do bot —
+  // permite arrastar/mover a conversa manualmente, igual a Umbler
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS coluna_manual TEXT;`);
+  // atribuido_a: nome do funcionário responsável por essa conversa
+  await pool.query(`ALTER TABLE contatos ADD COLUMN IF NOT EXISTS atribuido_a TEXT;`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_mensagens_numero ON mensagens(numero, phone_number_id);
   `);
@@ -667,6 +680,27 @@ async function definirBloqueio(numero, phoneNumberId, bloqueado) {
   const r = await pool.query(
     `UPDATE contatos SET bloqueado = $1 WHERE numero = $2 AND phone_number_id = $3`,
     [bloqueado, numero, idEmpresa]
+  );
+  return r.rowCount > 0;
+}
+
+// Move a conversa manualmente pra uma coluna específica (entrada/esperando/
+// finalizados), ou tira o controle manual e volta pro automático (null)
+async function definirColunaManual(numero, phoneNumberId, coluna) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  const r = await pool.query(
+    `UPDATE contatos SET coluna_manual = $1 WHERE numero = $2 AND phone_number_id = $3`,
+    [coluna || null, numero, idEmpresa]
+  );
+  return r.rowCount > 0;
+}
+
+// Atribui (ou remove, se nome for null) um funcionário responsável pela conversa
+async function definirAtribuido(numero, phoneNumberId, nomeFuncionario) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  const r = await pool.query(
+    `UPDATE contatos SET atribuido_a = $1 WHERE numero = $2 AND phone_number_id = $3`,
+    [nomeFuncionario || null, numero, idEmpresa]
   );
   return r.rowCount > 0;
 }
@@ -1421,6 +1455,7 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
     const r = await pool.query(`
       SELECT c.numero, c.phone_number_id, c.nome, c.ultimo_contato, c.aguardando_menu, c.numero_empresa_exibicao, c.bloqueado,
+             c.coluna_manual, c.atribuido_a,
              m.texto AS ultima_mensagem,
              m.hora AS ultima_hora,
              m.de AS ultimo_remetente,
@@ -1439,6 +1474,10 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
     const lista = r.rows.map(row => {
       const totalMensagens = Number(row.total_mensagens);
       const finalizado = Number(row.ultimo_contato) === 0 && totalMensagens > 0;
+      const aguardandoMenu = !finalizado && row.aguardando_menu;
+      // A coluna manual (se tiver sido definida) sempre vence a lógica automática
+      const colunaAutomatica = finalizado ? 'finalizados' : (aguardandoMenu ? 'esperando' : 'entrada');
+      const coluna = row.coluna_manual || colunaAutomatica;
       return {
         numero: row.numero,
         phoneNumberId: row.phone_number_id,
@@ -1448,7 +1487,10 @@ app.get('/api/conversas', checarSenha, async (req, res) => {
         ultimoRemetente: row.ultimo_remetente || null,
         totalMensagens,
         finalizado,
-        aguardandoMenu: !finalizado && row.aguardando_menu,
+        aguardandoMenu,
+        coluna,
+        movidaManualmente: !!row.coluna_manual,
+        atribuidoA: row.atribuido_a || null,
         portal: row.numero_empresa_exibicao || 'Não identificado',
         bloqueado: row.bloqueado,
       };
@@ -1465,7 +1507,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
   try {
     const { numero, phoneNumberId } = req.params;
     const contato = await pool.query(
-      `SELECT nome, ultimo_contato, bloqueado FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
+      `SELECT nome, ultimo_contato, bloqueado, coluna_manual, atribuido_a FROM contatos WHERE numero = $1 AND phone_number_id = $2`,
       [numero, phoneNumberId]
     );
     if (contato.rows.length === 0) {
@@ -1482,6 +1524,8 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
       nome: contato.rows[0].nome,
       finalizado: Number(contato.rows[0].ultimo_contato) === 0 && msgs.rows.length > 0,
       bloqueado: contato.rows[0].bloqueado,
+      colunaManual: contato.rows[0].coluna_manual,
+      atribuidoA: contato.rows[0].atribuido_a,
       mensagens: msgs.rows.map(m => ({
         id: m.id,
         de: m.de,
@@ -1679,6 +1723,47 @@ app.post('/api/conversas/:phoneNumberId/:numero/desbloquear', checarSenha, async
   }
 });
 
+// Lista os nomes dos funcionários disponíveis pra atribuir uma conversa
+app.get('/api/funcionarios', checarSenha, (req, res) => {
+  res.json(FUNCIONARIOS);
+});
+
+// Move a conversa manualmente pra uma coluna (entrada/esperando/finalizados),
+// ou tira o controle manual mandando coluna: null (volta a decidir sozinho)
+app.post('/api/conversas/:phoneNumberId/:numero/mover', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
+  const { coluna } = req.body;
+
+  const colunasValidas = ['entrada', 'esperando', 'finalizados'];
+  if (coluna !== null && !colunasValidas.includes(coluna)) {
+    return res.status(400).json({ erro: 'Coluna inválida. Use entrada, esperando, finalizados ou null.' });
+  }
+
+  try {
+    const encontrou = await definirColunaManual(numero, phoneNumberId, coluna);
+    if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao mover conversa:', erro);
+    res.status(500).json({ erro: 'Falha ao mover conversa' });
+  }
+});
+
+// Atribui (ou remove, mandando funcionario: null) um responsável pela conversa
+app.post('/api/conversas/:phoneNumberId/:numero/atribuir', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
+  const { funcionario } = req.body;
+
+  try {
+    const encontrou = await definirAtribuido(numero, phoneNumberId, funcionario);
+    if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao atribuir conversa:', erro);
+    res.status(500).json({ erro: 'Falha ao atribuir conversa' });
+  }
+});
+
 app.get('/api/push-chave-publica', checarSenha, (req, res) => {
   if (!VAPID_PUBLIC_KEY) {
     return res.status(500).json({ erro: 'Push não configurado no servidor' });
@@ -1851,6 +1936,10 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .chat-header .btn-bloquear.ativo { background: #d32f2f66; border-color: #ffffff88; }
   .aviso-bloqueado { text-align: center; margin: 12px auto; padding: 6px 14px; background: #fde2e2; color: #b71c1c; border-radius: 12px; font-size: 12px; font-weight: 600; width: fit-content; }
   .conversa-item .selo-bloqueado { font-size: 11px; color: #b71c1c; background: #fde2e2; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; margin-left: 4px; }
+  .conversa-item .selo-manual { font-size: 11px; color: #8a6d00; background: #fff6da; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; margin-left: 4px; }
+  .conversa-item .selo-atribuido { font-size: 11px; color: #075E54; background: #d9fdd3; display: inline-block; padding: 1px 8px; border-radius: 8px; margin-top: 4px; margin-left: 4px; }
+  .chat-header .seletor-cabecalho { background: #ffffff22; border: 1px solid #ffffff55; color: white; padding: 6px 8px; border-radius: 16px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+  .chat-header .seletor-cabecalho option { color: #111; }
   .mensagens { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
   .msg-linha { display: flex; margin-bottom: 10px; }
   .msg-linha.cliente { justify-content: flex-start; }
@@ -1943,6 +2032,16 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <div class="chat-header">
           <button class="btn-voltar" onclick="fecharConversaMobile()">‹</button>
           <span id="chatNome" class="nome-cliente"></span>
+          <select class="seletor-cabecalho" id="seletorMoverColuna" onchange="moverConversaSelecionada()" title="Mover pra outra aba">
+            <option value="">Mover para...</option>
+            <option value="entrada">📥 Entrada</option>
+            <option value="esperando">⏳ Esperando</option>
+            <option value="finalizados">✅ Finalizados</option>
+            <option value="automatico">🤖 Automático</option>
+          </select>
+          <select class="seletor-cabecalho" id="seletorAtribuir" onchange="atribuirConversaSelecionada()" title="Atribuir a um funcionário">
+            <option value="">Atribuir a...</option>
+          </select>
           <button class="btn-bloquear" id="btnBloquear" onclick="alternarBloqueio()">🚫 Bloquear</button>
           <button class="btn-finalizar" onclick="finalizarAtendimento()">Finalizar atendimento</button>
         </div>
@@ -2370,9 +2469,9 @@ function renderizarLista() {
     ? 'Todos os números'
     : (NOMES_LOJAS[portalSelecionado] || portalSelecionado);
 
-  const entrada = listaDoPortal.filter(c => !c.finalizado && !c.aguardandoMenu);
-  const esperando = listaDoPortal.filter(c => !c.finalizado && c.aguardandoMenu);
-  const finalizados = listaDoPortal.filter(c => c.finalizado);
+  const entrada = listaDoPortal.filter(c => c.coluna === 'entrada');
+  const esperando = listaDoPortal.filter(c => c.coluna === 'esperando');
+  const finalizados = listaDoPortal.filter(c => c.coluna === 'finalizados');
 
   document.getElementById('contagemEntrada').textContent = entrada.length || '';
   document.getElementById('contagemEsperando').textContent = esperando.length || '';
@@ -2397,10 +2496,14 @@ function renderizarLista() {
     div.innerHTML = '<div class="nome">' + escapeHtml(c.nome) + '</div>' +
       '<div class="preview">' + escapeHtml(c.ultimaMensagem) + '</div>' +
       (portalSelecionado === 'todos' ? '<div class="portal-tag">' + escapeHtml(NOMES_LOJAS[c.portal] || c.portal) + '</div>' : '') +
-      (c.bloqueado ? '<div class="selo-bloqueado">🚫 Bloqueado</div>' : '');
+      (c.bloqueado ? '<div class="selo-bloqueado">🚫 Bloqueado</div>' : '') +
+      (c.movidaManualmente ? '<div class="selo-manual">✋ Movida manualmente</div>' : '') +
+      (c.atribuidoA ? '<div class="selo-atribuido">👤 ' + escapeHtml(c.atribuidoA) + '</div>' : '');
     container.appendChild(div);
   });
 }
+
+let funcionariosDisponiveis = [];
 
 function abrirConversa(numero, phoneNumberId, nome) {
   numeroAtivo = numero;
@@ -2410,7 +2513,73 @@ function abrirConversa(numero, phoneNumberId, nome) {
   document.getElementById('chatNome').textContent = nome + ' (' + numero + ')';
   document.querySelector('.container').classList.add('mostrando-chat');
   carregarConversas();
+  carregarFuncionarios();
   atualizarMensagensSeAberta();
+}
+
+// Busca a lista de funcionários (uma vez só, fica em cache) e preenche o seletor
+function carregarFuncionarios() {
+  if (funcionariosDisponiveis.length > 0) return;
+  fetch('/api/funcionarios', { headers: { 'x-admin-password': senha } })
+    .then(r => r.json())
+    .then(lista => {
+      funcionariosDisponiveis = lista;
+      const select = document.getElementById('seletorAtribuir');
+      select.innerHTML = '<option value="">Atribuir a...</option>' +
+        lista.map(nome => '<option value="' + escapeHtml(nome) + '">👤 ' + escapeHtml(nome) + '</option>').join('') +
+        '<option value="__ninguem__">🚫 Ninguém (remover)</option>';
+    })
+    .catch(() => { funcionariosDisponiveis = []; });
+}
+
+// Move a conversa aberta pra outra coluna (ou volta ao automático)
+function moverConversaSelecionada() {
+  const select = document.getElementById('seletorMoverColuna');
+  const valor = select.value;
+  select.value = '';
+  if (!valor || !numeroAtivo || !phoneNumberIdAtivo) return;
+
+  const coluna = valor === 'automatico' ? null : valor;
+
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo) + '/mover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+    body: JSON.stringify({ coluna }),
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao mover conversa');
+      }
+    })
+    .catch(() => alert('Erro ao mover conversa'));
+}
+
+// Atribui a conversa aberta a um funcionário (ou remove a atribuição)
+function atribuirConversaSelecionada() {
+  const select = document.getElementById('seletorAtribuir');
+  const valor = select.value;
+  select.value = '';
+  if (!valor || !numeroAtivo || !phoneNumberIdAtivo) return;
+
+  const funcionario = valor === '__ninguem__' ? null : valor;
+
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo) + '/atribuir', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': senha },
+    body: JSON.stringify({ funcionario }),
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao atribuir conversa');
+      }
+    })
+    .catch(() => alert('Erro ao atribuir conversa'));
 }
 
 function fecharConversaMobile() {
