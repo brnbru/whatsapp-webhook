@@ -252,7 +252,7 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.multiprazer.com.br.
+            texto: `Todo o catálogo pode ser acesso a partir de nosso site.
 
 Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
