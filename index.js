@@ -353,7 +353,7 @@ Escolha uma opção para prosseguir:`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
