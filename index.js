@@ -252,7 +252,7 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo pode ser acesso a partir de nosso site.
+            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.multiprazer.com.br.
 
 Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
@@ -1742,6 +1742,25 @@ app.post('/api/conversas/:phoneNumberId/:numero/mover', checarSenha, async (req,
   try {
     const encontrou = await definirColunaManual(numero, phoneNumberId, coluna);
     if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+
+    // IMPORTANTE: só mudar a etiqueta da aba não bastava — o bot continuava
+    // respondendo e até encerrando por inatividade sozinho, porque ele decide
+    // isso pelo estado_menu_texto, não pela coluna visual. Então aqui a gente
+    // também muda o estado de verdade, pra "Mover para" ter efeito real:
+    if (coluna === 'entrada') {
+      // "Entrada" = precisa de atendente humano = bot fica calado
+      await definirEstadoMenuTexto(numero, phoneNumberId, 'livre');
+    } else if (coluna === 'esperando') {
+      // "Esperando" = bot volta a cuidar da conversa, do menu inicial
+      await definirEstadoMenuTexto(numero, phoneNumberId, 'raiz');
+    } else if (coluna === 'finalizados') {
+      // "Finalizados" = encerra de verdade (igual o botão "Finalizar atendimento")
+      await pool.query(`UPDATE contatos SET ultimo_contato = 0 WHERE numero = $1 AND phone_number_id = $2`, [numero, phoneNumberId]);
+      await definirEstadoMenuTexto(numero, phoneNumberId, 'raiz');
+    }
+    // coluna === null ("Automático"): só tira o controle manual, sem mexer
+    // no estado atual do bot — ele continua de onde estava.
+
     res.json({ sucesso: true });
   } catch (erro) {
     console.error('Erro ao mover conversa:', erro);
