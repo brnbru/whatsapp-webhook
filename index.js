@@ -281,10 +281,14 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
           outra_duvida: {
-            texto: `Me conte em poucas palavras sua dúvida
-            
+  texto: `Me conte em poucas palavras sua dúvida
+
 Assim um dos nossos atendentes vai te responder o mais breve possível! 
 Tempo de resposta médio: 1-4 horas úteis.`,
+  ir: 'livre',
+},
+menu_inicial: { especial: 'menu_inicial' },
+finalizar: { especial: 'finalizar' },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
