@@ -88,7 +88,7 @@ Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
+          { id: 'pedido', titulo: '🛍️ Vendas/Dúvidas' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
@@ -97,11 +97,11 @@ Escolha uma opção para prosseguir:`,
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail para sac@desejochic.com.br com o número do seu pedido e uma descrição sobre a questão`,
+            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@desejochic.com.br com o número do seu pedido e uma descrição sobre a questão`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja no Centro de Porto Alegre! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
 
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
@@ -118,17 +118,17 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
-          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'catalogo', titulo: '🛒 Realizar Compra' },
           { id: 'buscar', titulo: '🔍 Recomendações' },
           { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'outra_duvida', titulo: '💬 Outra dúvida' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.desejochic.com.br.
-
-Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
+            texto: `Todas as compras são realizadas exclusivamente através do nosso site: www.desejochic.com.br.
+Lá você vê fotos, opções, preços e confere nosso catálogo completo. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
           },
           buscar: {
@@ -146,6 +146,11 @@ Tempo de resposta médio: 1-4 horas úteis.`,
 - Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
 
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          outra_duvida: {
+            texto: `Me conte brevemente sua dúvida que assim um dos nossos atendentes vai te responder assim que possível!
+Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
           menu_inicial: { especial: 'menu_inicial' },
@@ -167,7 +172,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
         ],
         opcoes: {
           embalagem: {
-            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. O remetente do pacote é nossa razão social, "Nitt Tecnologia e Comércio".
 Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
             ir: 'duvidas',
           },
@@ -214,7 +219,7 @@ Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
+          { id: 'pedido', titulo: '🛍️ Vendas/Dúvidas' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
@@ -223,7 +228,7 @@ Escolha uma opção para prosseguir:`,
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para que possamos lhe atender melhor, por favor, envie um e-mail para sac@multiprazer.com com o número do seu pedido e uma descrição sobre a questão`,
+            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@multiprazer.com com o número do seu pedido e uma descrição sobre a questão`,
             ir: 'livre',
           },
           entrega: {
@@ -244,17 +249,18 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
-          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'catalogo', titulo: '🛒 Realizar Compra' },
           { id: 'buscar', titulo: '🔍 Recomendações' },
           { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'outra_duvida', titulo: '💬 Outra dúvida' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.multiprazer.com.br.
+            texto: `Todas as vendas são realizadas exclusivamente através do nosso sit: www.multiprazer.com.br.
 
-Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
+Lá você vê fotos, opções, preço e confere nosso catálogo completo. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
           },
           buscar: {
@@ -274,6 +280,11 @@ Tempo de resposta médio: 1-4 horas úteis.`,
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
+          outra_duvida: {
+            texto: `Me conte em poucas palavras sua dúvida
+            
+Assim um dos nossos atendentes vai te responder o mais breve possível! 
+Tempo de resposta médio: 1-4 horas úteis.`,
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
@@ -293,7 +304,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
         ],
         opcoes: {
           embalagem: {
-            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. 
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. O remetente do pacote é Nitt Tecnologia e Comércio.
 Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
             ir: 'duvidas',
           },
@@ -340,7 +351,7 @@ Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Vendas/Pedidos' },
+          { id: 'pedido', titulo: '🛍️ Vendas/Dúvidas' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
@@ -370,17 +381,18 @@ Após a aprovação do pagamento nossos atendentes irão entrar em contato para 
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
-          { id: 'catalogo', titulo: '🛒 Ver catálogo' },
+          { id: 'catalogo', titulo: '🛒 Realizar uma compra' },
           { id: 'buscar', titulo: '🔍 Recomendações' },
+          { id: 'outra_duvida', titulo: '💬 Outra dúvida' },
           { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           catalogo: {
-            texto: `Todo o catálogo pode ser acesso a partir de nosso site www.satisfeel.com.br.
+            texto: `Todos os pedidos são feitos exclusivamente através do nosso site: www.satisfeel.com.br.
 
-Lá você vê fotos, opções, preço e etc. E finaliza sua compra com total segurança e discrição!`,
+Lá você vê fotos, opções, preço e consulta nosso catálogo completo. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
           },
           buscar: {
@@ -398,6 +410,11 @@ Tempo de resposta médio: 1-4 horas úteis.`,
 - Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
 
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          outra_duvida: {
+            texto: `Para te ajudar melhor, por favor, me envie uma breve descrição da sua dúvida!
+Assim, um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
           menu_inicial: { especial: 'menu_inicial' },
