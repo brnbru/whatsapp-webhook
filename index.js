@@ -281,14 +281,12 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
           outra_duvida: {
-  texto: `Me conte em poucas palavras sua dúvida
+            texto: `Me conte em poucas palavras sua dúvida
 
-Assim um dos nossos atendentes vai te responder o mais breve possível! 
+Assim um dos nossos atendentes vai te responder o mais breve possível!
 Tempo de resposta médio: 1-4 horas úteis.`,
-  ir: 'livre',
-},
-menu_inicial: { especial: 'menu_inicial' },
-finalizar: { especial: 'finalizar' },
+            ir: 'livre',
+          },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
@@ -482,6 +480,18 @@ const TEMPLATES_DISPONIVEIS = [
     idioma: 'pt_BR',
     parametros: ['nome', 'pedido', 'status', 'rastreio'],
     label: 'Status do pedido atualizado',
+  },
+  {
+    nome: 'retirada',
+    idioma: 'pt_BR',
+    // Esse modelo foi criado no Gerenciador do WhatsApp usando variável
+    // posicional ({{1}}), não variável nomeada ({{nome}}) — por isso tem
+    // "posicional: true" aqui embaixo. O "pedido" é só o nome que a GENTE
+    // usa pra identificar o campo no formulário; não precisa bater com nada
+    // configurado na Meta.
+    parametros: ['pedido'],
+    posicional: true,
+    label: 'Pedido pronto para retirada',
   },
 ];
 
@@ -702,6 +712,15 @@ async function definirBloqueio(numero, phoneNumberId, bloqueado) {
     `UPDATE contatos SET bloqueado = $1 WHERE numero = $2 AND phone_number_id = $3`,
     [bloqueado, numero, idEmpresa]
   );
+  return r.rowCount > 0;
+}
+
+// Apaga uma conversa por completo: todas as mensagens dela e o contato em si.
+// Não tem como desfazer depois — por isso a confirmação fica na tela (front-end).
+async function apagarConversa(numero, phoneNumberId) {
+  const idEmpresa = phoneNumberId || PHONE_NUMBER_ID || 'desconhecido';
+  await pool.query(`DELETE FROM mensagens WHERE numero = $1 AND phone_number_id = $2`, [numero, idEmpresa]);
+  const r = await pool.query(`DELETE FROM contatos WHERE numero = $1 AND phone_number_id = $2`, [numero, idEmpresa]);
   return r.rowCount > 0;
 }
 
@@ -1342,17 +1361,25 @@ async function enviarLista(para, numeroEmpresa, corpoTexto, textoBotao, linhas) 
   return dados;
 }
 
-async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, chavesParametros, valoresNomeados) {
+async function enviarTemplate(para, numeroEmpresa, nomeTemplate, idioma, chavesParametros, valoresNomeados, posicional) {
   const url = `https://graph.facebook.com/v20.0/${numeroEmpresa || PHONE_NUMBER_ID}/messages`;
 
+  // Modelos criados com variável nomeada na Meta (tipo {{nome}}) precisam do
+  // campo "parameter_name". Modelos criados com variável numerada (tipo
+  // {{1}}) NÃO podem ter "parameter_name" — só o texto, na ordem certa.
   const components = (chavesParametros && chavesParametros.length > 0)
     ? [{
         type: 'body',
-        parameters: chavesParametros.map(chave => ({
-          type: 'text',
-          parameter_name: chave,
-          text: String(valoresNomeados?.[chave] ?? ''),
-        })),
+        parameters: chavesParametros.map(chave => posicional
+          ? {
+              type: 'text',
+              text: String(valoresNomeados?.[chave] ?? ''),
+            }
+          : {
+              type: 'text',
+              parameter_name: chave,
+              text: String(valoresNomeados?.[chave] ?? ''),
+            }),
       }]
     : [];
 
@@ -1440,10 +1467,16 @@ Agradecemos pelo contato e desejamos um excelente dia! 😊`;
 async function verificarConversasInativas() {
   try {
     const limite = Date.now() - TEMPO_INATIVIDADE_MS;
+    // Proteção reforçada: NUNCA encerra automaticamente quem está bloqueado
+    // ou que foi movido manualmente pra "Entrada" — mesmo que o estado_menu_texto
+    // interno esteja desatualizado por algum motivo, essas duas condições
+    // aqui garantem que a conversa não seja tocada de jeito nenhum.
     const r = await pool.query(
       `SELECT numero, phone_number_id, numero_empresa_exibicao FROM contatos
        WHERE estado_menu_texto IS NOT NULL
          AND estado_menu_texto != 'livre'
+         AND bloqueado = false
+         AND (coluna_manual IS NULL OR coluna_manual != 'entrada')
          AND ultimo_contato > 0
          AND ultimo_contato < $1`,
       [limite]
@@ -1689,7 +1722,7 @@ app.post('/api/enviar-template', checarSenha, async (req, res) => {
   const numeroEmpresa = phoneNumberId || PHONE_NUMBER_ID;
 
   try {
-    await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, template.parametros, valores);
+    await enviarTemplate(numero, numeroEmpresa, template.nome, template.idioma, template.parametros, valores, template.posicional);
     await garantirContato(numero, null, numeroEmpresa, null);
     const resumo = template.parametros.map(chave => chave + ': ' + valores[chave]).join(' | ');
     const textoSalvo = '[Modelo: ' + template.label + ']' + (resumo ? ' ' + resumo : '');
@@ -1741,6 +1774,45 @@ app.post('/api/conversas/:phoneNumberId/:numero/desbloquear', checarSenha, async
   } catch (erro) {
     console.error('Erro ao desbloquear contato:', erro);
     res.status(500).json({ erro: 'Falha ao desbloquear contato' });
+  }
+});
+
+// Apaga uma conversa específica por completo (mensagens + o contato)
+app.delete('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) => {
+  const { numero, phoneNumberId } = req.params;
+  try {
+    const encontrou = await apagarConversa(numero, phoneNumberId);
+    if (!encontrou) return res.status(404).json({ erro: 'Conversa não encontrada' });
+    res.json({ sucesso: true });
+  } catch (erro) {
+    console.error('Erro ao apagar conversa:', erro);
+    res.status(500).json({ erro: 'Falha ao apagar conversa' });
+  }
+});
+
+// Apaga de uma vez TODAS as conversas que estão na aba "Finalizados"
+// (usa a mesma lógica de coluna do /api/conversas: manual tem prioridade)
+app.post('/api/conversas/apagar-finalizadas', checarSenha, async (req, res) => {
+  try {
+    const r = await pool.query(`
+      SELECT c.numero, c.phone_number_id FROM contatos c
+      WHERE COALESCE(
+        c.coluna_manual,
+        CASE WHEN c.ultimo_contato = 0
+               AND (SELECT COUNT(*) FROM mensagens m WHERE m.numero = c.numero AND m.phone_number_id = c.phone_number_id) > 0
+             THEN 'finalizados' ELSE 'outro' END
+      ) = 'finalizados'
+    `);
+
+    let apagadas = 0;
+    for (const linha of r.rows) {
+      await apagarConversa(linha.numero, linha.phone_number_id);
+      apagadas++;
+    }
+    res.json({ sucesso: true, apagadas });
+  } catch (erro) {
+    console.error('Erro ao apagar conversas finalizadas:', erro);
+    res.status(500).json({ erro: 'Falha ao apagar conversas finalizadas' });
   }
 });
 
@@ -1954,6 +2026,10 @@ const PAGINA_INBOX = `<!DOCTYPE html>
   .seletor-portal select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 13px; background: #f7f7f7; }
   .btn-nova-conversa { width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px; border: none; background: #25D366; color: white; font-weight: 600; font-size: 13px; cursor: pointer; }
   .btn-nova-conversa:hover { background: #1fb959; }
+  .btn-apagar-massa { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; border: 1px solid #f0b4b4; background: #fff0f0; color: #b71c1c; font-weight: 600; font-size: 12px; cursor: pointer; }
+  .btn-apagar-massa:hover { background: #ffe0e0; }
+  .chat-header .btn-apagar { background: #d32f2f55; border: 1px solid #ffffff55; color: white; padding: 6px 10px; border-radius: 16px; font-size: 15px; cursor: pointer; flex-shrink: 0; line-height: 1; }
+  .chat-header .btn-apagar:hover { background: #d32f2f88; }
   .btn-notificacoes { margin: 0 12px 10px 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cfe9d8; background: #f0fdf4; color: #075E54; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
   .btn-notificacoes:hover { background: #e3fbe9; }
   .btn-notificacoes.ativado { display: none; }
@@ -2064,6 +2140,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
         <div class="aba-status" data-aba="esperando" onclick="mudarAba('esperando')">Esperando <span id="contagemEsperando"></span></div>
         <div class="aba-status" data-aba="finalizados" onclick="mudarAba('finalizados')">Finalizados <span id="contagemFinalizados"></span></div>
       </div>
+      <button id="btnApagarFinalizadas" class="btn-apagar-massa" style="display:none; margin: 0 12px 8px 12px; width: calc(100% - 24px);" onclick="apagarTodasFinalizadas()">🗑️ Apagar todas as finalizadas</button>
       <div class="lista-conversas-scroll" id="listaConversas"></div>
     </div>
     <div class="chat">
@@ -2084,6 +2161,7 @@ const PAGINA_INBOX = `<!DOCTYPE html>
           </select>
           <button class="btn-bloquear" id="btnBloquear" onclick="alternarBloqueio()">🚫 Bloquear</button>
           <button class="btn-finalizar" onclick="finalizarAtendimento()">Finalizar atendimento</button>
+          <button class="btn-apagar" onclick="apagarConversaAtual()" title="Apagar esta conversa">🗑️</button>
         </div>
         <div class="mensagens" id="mensagensArea"></div>
         <div style="position:relative;">
@@ -2324,6 +2402,7 @@ function mudarAba(aba) {
   document.querySelectorAll('.aba-status').forEach(el => {
     el.classList.toggle('ativa', el.dataset.aba === aba);
   });
+  document.getElementById('btnApagarFinalizadas').style.display = aba === 'finalizados' ? 'block' : 'none';
   renderizarLista();
 }
 
@@ -2997,6 +3076,63 @@ function finalizarAtendimento() {
       }
     })
     .catch(() => alert('Erro ao finalizar atendimento'));
+}
+
+// Apaga a conversa aberta por completo (mensagens + contato) — só do nosso
+// lado, não mexe em nada no celular do cliente. Não tem como desfazer.
+function apagarConversaAtual() {
+  if (!numeroAtivo || !phoneNumberIdAtivo) return;
+  if (!confirm('Apagar esta conversa por completo? Isso remove todo o histórico da sua inbox e NÃO pode ser desfeito.\\n\\n(Isso não apaga nada no WhatsApp do cliente — só some daqui do seu painel.)')) {
+    return;
+  }
+
+  fetch('/api/conversas/' + encodeURIComponent(phoneNumberIdAtivo) + '/' + encodeURIComponent(numeroAtivo), {
+    method: 'DELETE',
+    headers: { 'x-admin-password': senha },
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        numeroAtivo = null;
+        phoneNumberIdAtivo = null;
+        document.getElementById('chatAberto').style.display = 'none';
+        document.getElementById('chatVazio').style.display = 'block';
+        document.querySelector('.container').classList.remove('mostrando-chat');
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao apagar conversa');
+      }
+    })
+    .catch(() => alert('Erro ao apagar conversa'));
+}
+
+// Apaga de uma vez todas as conversas que estão na aba "Finalizados"
+function apagarTodasFinalizadas() {
+  if (!confirm('Apagar TODAS as conversas finalizadas de uma vez? Isso é permanente e não pode ser desfeito.\\n\\n(Só apaga da sua inbox — não mexe em nada no WhatsApp dos clientes.)')) {
+    return;
+  }
+
+  fetch('/api/conversas/apagar-finalizadas', {
+    method: 'POST',
+    headers: { 'x-admin-password': senha },
+  })
+    .then(r => r.json())
+    .then(dados => {
+      if (dados.sucesso) {
+        alert(dados.apagadas + ' conversa(s) apagada(s).');
+        if (numeroAtivo) {
+          numeroAtivo = null;
+          phoneNumberIdAtivo = null;
+          document.getElementById('chatAberto').style.display = 'none';
+          document.getElementById('chatVazio').style.display = 'block';
+          document.querySelector('.container').classList.remove('mostrando-chat');
+        }
+        carregarConversas();
+      } else {
+        alert(dados.erro || 'Erro ao apagar conversas finalizadas');
+      }
+    })
+    .catch(() => alert('Erro ao apagar conversas finalizadas'));
 }
 
 function alternarBloqueio() {
