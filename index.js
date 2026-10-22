@@ -1,5 +1,5 @@
 // Webhook do WhatsApp - Resposta automática de boas-vindas + Inbox simples
-// DesejoChic / MultiPrazer / Satisfeel
+// DesejoChic / MultiPrazer / Satisfeel / Homem Alfa
 // Agora com as conversas salvas em um banco Postgres (não some quando o servidor reinicia)
 // E com suporte a envio/recebimento de fotos, vídeos, áudios e documentos
 
@@ -452,6 +452,136 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
           },
           trocas: {
             texto: `Para saber mais sobre nossa política de trocas e devoluções acesse https://www.satisfeel.com.br/trocas-e-devolucoes/`,
+            ir: 'duvidas',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+    },
+  },
+
+  // Esse número é compartilhado entre vários domínios diferentes (não é de
+  // uma loja específica), por isso os textos abaixo são neutros: nada de
+  // links de site, nomes de domínio ou política fixa — tudo direciona pro
+  // e-mail sac@homemalfa.com.br ou pergunta qual site o cliente está usando.
+  '5511921960649': {
+    nomeEmpresa: 'Homem Alfa',
+    tipoFluxo: 'texto',
+    mensagens: {
+      boasVindas: `Olá! 😊 Obrigado por entrar em contato.
+
+Atendimento: segunda à sexta, das 10h às 17h.`,
+      menu: 'Como podemos te ajudar hoje?',
+      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
+      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@homemalfa.com.br, informando o número do seu pedido e o site onde a compra foi feita.',
+      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
+      naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
+      jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+    },
+    menuTexto: {
+      raiz: {
+        corpo: `Olá! Seja bem-vindo(a) 💜
+
+Escolha uma opção para prosseguir:`,
+        corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'pedido', titulo: '🛍️ Vendas/Dúvidas' },
+          { id: 'posvenda', titulo: '📦 Pós-venda' },
+          { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
+          { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          pedido: { ir: 'pedido' },
+          posvenda: {
+            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido, o site onde a compra foi feita e uma descrição sobre a questão`,
+            ir: 'livre',
+          },
+          entrega: {
+            texto: `Dependendo da sua região, atendemos através de motoboy ou você pode retirar seu pedido presencialmente. Todos os pedidos devem ser previamente realizados e pagos através do site onde você fez a compra.
+
+Após a aprovação do pagamento, nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada.`,
+            ir: 'raiz',
+          },
+          duvidas: { ir: 'duvidas' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      pedido: {
+        corpo: 'Como você prefere prosseguir?',
+        corpoRepetido: 'Deseja falar sobre algo a mais?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'catalogo', titulo: '🛒 Realizar Compra' },
+          { id: 'buscar', titulo: '🔍 Recomendações' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'outra_duvida', titulo: '💬 Outra dúvida' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          catalogo: {
+            texto: `Me conta qual site você gostaria de comprar (ou já estava navegando) que te ajudo com o link certo e todas as informações do catálogo!`,
+            ir: 'pedido',
+          },
+          buscar: {
+            texto: `Me conte em poucas palavras o que você procura 
+(tipo de produto, uso, preferência de cor/tamanho, etc).
+
+Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
+Tempo de resposta médio: 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          duvida_produto: {
+            texto: `Claro! Para te ajudar melhor, por favor, me envie:
+
+- Nome ou link do produto
+- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
+
+Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          outra_duvida: {
+            texto: `Me conte brevemente sua dúvida que assim um dos nossos atendentes vai te responder assim que possível!
+Tempo de resposta médio: 1-4 horas úteis.`,
+            ir: 'livre',
+          },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      duvidas: {
+        corpo: 'Sobre o que você gostaria de saber?',
+        corpoRepetido: 'Ficou com alguma dúvida?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
+          { id: 'pagamento', titulo: '💳 Pagamento' },
+          { id: 'frete', titulo: '🚚 Prazo e frete' },
+          { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
+          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          embalagem: {
+            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. O remetente do pacote é nossa razão social, "Nitt Tecnologia e Comércio".
+Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
+            ir: 'duvidas',
+          },
+          pagamento: {
+            texto: `Você pode pagar via PIX, com desconto, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
+            ir: 'duvidas',
+          },
+          frete: {
+            texto: `O prazo de entrega varia conforme sua região e o site onde a compra foi feita, e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
+            ir: 'duvidas',
+          },
+          trocas: {
+            texto: `Para saber mais sobre nossa política de trocas e devoluções, nos envie um e-mail para sac@homemalfa.com.br informando o número do pedido e o site da compra.`,
             ir: 'duvidas',
           },
           menu_inicial: { especial: 'menu_inicial' },
