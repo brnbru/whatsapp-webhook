@@ -481,7 +481,7 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
     },
     menuTexto: {
       raiz: {
-        corpo: `Olá! Seja bem-vindo(a) 💜
+        corpo: `Olá! Seja bem-vindo 😊
 
 Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
@@ -524,7 +524,9 @@ Após a aprovação do pagamento, nossos atendentes irão entrar em contato para
         ],
         opcoes: {
           catalogo: {
-            texto: `Me conta qual site você gostaria de comprar (ou já estava navegando) que te ajudo com o link certo e todas as informações do catálogo!`,
+            texto: `Todas as vendas são realizadas exclusivamente através do nosso site.
+
+Lá você vê fotos, opções, preço e confere nosso catálogo completo. E finaliza sua compra com total segurança e discrição!`,
             ir: 'pedido',
           },
           buscar: {
@@ -539,7 +541,7 @@ Tempo de resposta médio: 1-4 horas úteis.`,
             texto: `Claro! Para te ajudar melhor, por favor, me envie:
 
 - Nome ou link do produto
-- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
+- Sua dúvida (Exemplo: função, tamanho, material, etc.)
 
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
