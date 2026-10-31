@@ -534,6 +534,7 @@ Lá você vê fotos, opções, preço e confere nosso catálogo completo. E fina
 (tipo de produto, uso, preferência de cor/tamanho, etc).
 
 Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
+
 Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
@@ -548,6 +549,7 @@ Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
           },
           outra_duvida: {
             texto: `Me conte brevemente sua dúvida que assim um dos nossos atendentes vai te responder assim que possível!
+            
 Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
