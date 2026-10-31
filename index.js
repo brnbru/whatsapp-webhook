@@ -496,12 +496,12 @@ Escolha uma opção para prosseguir:`,
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido, o site onde a compra foi feita e uma descrição sobre a questão`,
+            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido e uma descrição sobre a questão`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Dependendo da sua região, atendemos através de motoboy ou você pode retirar seu pedido presencialmente. Todos os pedidos devem ser previamente realizados e pagos através do site onde você fez a compra.
-
+            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
+            
 Após a aprovação do pagamento, nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada.`,
             ir: 'raiz',
           },
