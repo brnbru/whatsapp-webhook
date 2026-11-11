@@ -105,7 +105,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+O pedido e o pagamento devem ser feitos previamente em nosso site.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -177,7 +177,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -236,7 +236,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.multiprazer.com.br/entrega-via-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+O pedido e o pagamento devem ser feitos previamente em nosso site.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -311,7 +311,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site multiprazer.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site multiprazer.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -370,7 +370,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
-Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
+O pedido e o pagamento devem ser feitos previamente em nosso site.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -443,7 +443,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site satisfeel.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site satisfeel.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -502,7 +502,7 @@ Escolha uma opção para prosseguir:`,
           entrega: {
             texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
             
-Após a aprovação do pagamento, nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada.`,
+O pedido e o pagamento devem ser feitos previamente em nosso site.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -577,7 +577,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com desconto, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
+            texto: `Você pode pagar via PIX, com desconto de 10%, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
             ir: 'duvidas',
           },
           frete: {
