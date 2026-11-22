@@ -105,7 +105,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.desejochic.com.br/entrega-expressa-motoboy/
 
-O pedido e o pagamento devem ser feitos previamente em nosso site.`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -177,7 +177,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site desejochic.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -236,7 +236,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.multiprazer.com.br/entrega-via-motoboy/
 
-O pedido e o pagamento devem ser feitos previamente em nosso site.`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -311,7 +311,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site multiprazer.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site multiprazer.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -370,7 +370,7 @@ Escolha uma opção para prosseguir:`,
 
 https://www.satisfeel.com.br/entrega-expressa-motoboy/
 
-O pedido e o pagamento devem ser feitos previamente em nosso site.`,
+Após a aprovação do pagamento nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -443,7 +443,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com 15% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site satisfeel.com.br com segurança!`,
+            texto: `Você pode pagar via PIX, com 10% de desconto, ou no cartão de crédito em até 12x, boleto bancário ou transferência bancária. Tudo diretamente em nosso site satisfeel.com.br com segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -481,7 +481,7 @@ Atendimento: segunda à sexta, das 10h às 17h.`,
     },
     menuTexto: {
       raiz: {
-        corpo: `Olá! Seja bem-vindo 😊
+        corpo: `Olá! Seja bem-vindo(a) 💜
 
 Escolha uma opção para prosseguir:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
@@ -496,13 +496,13 @@ Escolha uma opção para prosseguir:`,
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido e uma descrição sobre a questão`,
+            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido, o site onde a compra foi feita e uma descrição sobre a questão`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Atendemos todos os bairros de Porto Alegre através do motoboy, ou se preferir, você também pode retirar seu pedido em nossa loja! Todos os pedidos devem ser previamente realizados e pagos através do nosso site.
-            
-O pedido e o pagamento devem ser feitos previamente em nosso site.`,
+            texto: `Dependendo da sua região, atendemos através de motoboy ou você pode retirar seu pedido presencialmente. Todos os pedidos devem ser previamente realizados e pagos através do site onde você fez a compra.
+
+Após a aprovação do pagamento, nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
@@ -524,9 +524,7 @@ O pedido e o pagamento devem ser feitos previamente em nosso site.`,
         ],
         opcoes: {
           catalogo: {
-            texto: `Todas as vendas são realizadas exclusivamente através do nosso site.
-
-Lá você vê fotos, opções, preço e confere nosso catálogo completo. E finaliza sua compra com total segurança e discrição!`,
+            texto: `Me conta qual site você gostaria de comprar (ou já estava navegando) que te ajudo com o link certo e todas as informações do catálogo!`,
             ir: 'pedido',
           },
           buscar: {
@@ -534,7 +532,6 @@ Lá você vê fotos, opções, preço e confere nosso catálogo completo. E fina
 (tipo de produto, uso, preferência de cor/tamanho, etc).
 
 Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
-
 Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
@@ -542,14 +539,13 @@ Tempo de resposta médio: 1-4 horas úteis.`,
             texto: `Claro! Para te ajudar melhor, por favor, me envie:
 
 - Nome ou link do produto
-- Sua dúvida (Exemplo: função, tamanho, material, etc.)
+- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
 
 Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
             ir: 'livre',
           },
           outra_duvida: {
             texto: `Me conte brevemente sua dúvida que assim um dos nossos atendentes vai te responder assim que possível!
-            
 Tempo de resposta médio: 1-4 horas úteis.`,
             ir: 'livre',
           },
@@ -577,7 +573,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
             ir: 'duvidas',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com desconto de 10%, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
+            texto: `Você pode pagar via PIX, com desconto, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
             ir: 'duvidas',
           },
           frete: {
@@ -641,7 +637,9 @@ if (!DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  // Neon/Render exigem SSL. Postgres instalado no próprio VPS normalmente não
+  // tem SSL, então nesse caso defina DATABASE_SSL=false no .env.
+  ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
 });
 
 async function iniciarBanco() {
@@ -680,6 +678,7 @@ async function iniciarBanco() {
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS midia_nome TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS wamid TEXT;`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_mensagens_wamid ON mensagens(wamid);`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_mensagens_midia_hora ON mensagens(hora) WHERE midia_dados IS NOT NULL;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_cliente TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS reacao_empresa TEXT;`);
   await pool.query(`ALTER TABLE mensagens ADD COLUMN IF NOT EXISTS resposta_para_id INTEGER;`);
@@ -972,6 +971,7 @@ const TIPOS_DE_MIDIA = ['image', 'video', 'audio', 'document', 'sticker'];
 
 app.post('/webhook', async (req, res) => {
   res.sendStatus(200);
+  ultimaAtividadeMs = Date.now();
 
   try {
     const entry = req.body.entry?.[0];
@@ -1594,11 +1594,21 @@ setInterval(() => {
 
 const TEMPO_INATIVIDADE_MS = 30 * 60 * 1000;
 
+// Economia de computação do banco (Neon): o banco só "dorme" se ficar uns 5
+// minutos sem receber nenhuma consulta. Antes, a verificação de inatividade
+// consultava o banco a cada 5 min, 24h por dia, e ele nunca dormia — isso
+// estourou a cota mensal de horas do plano gratuito. Agora essa verificação
+// só roda enquanto houver atividade recente (mensagens chegando no webhook).
+let ultimaAtividadeMs = Date.now();
+const MARGEM_VERIFICACAO_MS = 10 * 60 * 1000;
+
 const MENSAGEM_ENCERRAMENTO_INATIVIDADE = `Como não recebemos um retorno à nossa última mensagem, este atendimento será encerrado.
 Não se preocupe! Caso ainda precise de ajuda ou tenha qualquer dúvida, basta entrar em contato conosco novamente. Será um prazer atendê-lo(a).
 Agradecemos pelo contato e desejamos um excelente dia! 😊`;
 
 async function verificarConversasInativas() {
+  // Sem mensagens novas há tempo suficiente: não consulta o banco, pra ele poder dormir
+  if (Date.now() - ultimaAtividadeMs > TEMPO_INATIVIDADE_MS + MARGEM_VERIFICACAO_MS) return;
   try {
     const limite = Date.now() - TEMPO_INATIVIDADE_MS;
     // Proteção reforçada: NUNCA encerra automaticamente quem está bloqueado
@@ -1638,6 +1648,50 @@ async function verificarConversasInativas() {
 }
 
 setInterval(verificarConversasInativas, 5 * 60 * 1000);
+
+// ==========================================
+// LIMPEZA AUTOMÁTICA DE MÍDIAS
+// Fotos, vídeos, áudios e documentos ficam guardados dentro do banco
+// (coluna midia_dados) e enchem a cota do plano gratuito muito rápido.
+// A cada poucas horas, o servidor apaga SÓ o arquivo das mídias com mais
+// de MIDIA_HORAS_RETENCAO horas. O texto/legenda e o histórico da conversa
+// continuam intactos.
+// ==========================================
+const MIDIA_HORAS_RETENCAO = 24;
+const INTERVALO_LIMPEZA_MS = 30 * 60 * 1000; // confere a cada 30 min (leve: usa índice parcial)
+const LOTE_LIMPEZA = 50; // apaga poucas por vez pra nunca travar o banco
+
+let limpezaRodando = false;
+async function limparMidiasAntigas() {
+  if (limpezaRodando) return;
+  limpezaRodando = true;
+  try {
+    const limite = Date.now() - MIDIA_HORAS_RETENCAO * 60 * 60 * 1000;
+    let total = 0;
+    // Em lotes pequenos, com pausa entre eles; só toca no que já venceu.
+    for (let i = 0; i < 200; i++) {
+      const r = await pool.query(
+        `UPDATE mensagens SET midia_dados = NULL
+         WHERE id IN (
+           SELECT id FROM mensagens
+           WHERE midia_dados IS NOT NULL AND hora < $1
+           ORDER BY hora LIMIT ${LOTE_LIMPEZA}
+         )`,
+        [limite]
+      );
+      total += r.rowCount;
+      if (r.rowCount < LOTE_LIMPEZA) break;
+      await new Promise(ok => setTimeout(ok, 200));
+    }
+    if (total > 0) console.log(`[LIMPEZA] ${total} mídia(s) com mais de ${MIDIA_HORAS_RETENCAO}h removida(s).`);
+  } catch (erro) {
+    console.error('Erro ao limpar mídias antigas:', erro.message);
+  } finally {
+    limpezaRodando = false;
+  }
+}
+
+setInterval(limparMidiasAntigas, INTERVALO_LIMPEZA_MS);
 
 app.get('/api/conversas', checarSenha, async (req, res) => {
   try {
@@ -1703,7 +1757,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
     }
 
     const msgs = await pool.query(
-      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome, reacao_cliente, reacao_empresa, resposta_para_id, status_envio FROM mensagens
+      `SELECT id, de, texto, hora, tipo, midia_mime, midia_nome, reacao_cliente, reacao_empresa, resposta_para_id, status_envio, (midia_dados IS NOT NULL) AS tem_midia FROM mensagens
        WHERE numero = $1 AND phone_number_id = $2 ORDER BY hora ASC`,
       [numero, phoneNumberId]
     );
@@ -1726,6 +1780,7 @@ app.get('/api/conversas/:phoneNumberId/:numero', checarSenha, async (req, res) =
         reacaoEmpresa: m.reacao_empresa,
         respostaParaId: m.resposta_para_id,
         statusEnvio: m.status_envio,
+        temMidia: m.tem_midia,
       })),
     });
   } catch (erro) {
@@ -2857,6 +2912,13 @@ function carregarMidiaEm(elemento, mensagemId, atributo) {
 function elementoMidia(m) {
   const container = document.createElement('div');
 
+  // Mídia já apagada pela limpeza automática (mais de 3 dias)
+  if (m.temMidia === false) {
+    container.textContent = '🕒 Mídia removida automaticamente (mais de 3 dias)';
+    container.style.cssText = 'font-size:12px;color:#8a6d00;background:#fff6da;padding:6px 8px;border-radius:6px;margin-bottom:4px;';
+    return container;
+  }
+
   if (m.tipo === 'image' || m.tipo === 'sticker') {
     const img = document.createElement('img');
     carregarMidiaEm(img, m.id, 'src');
@@ -3315,6 +3377,7 @@ iniciarBanco()
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Servidor rodando na porta ${PORT}`);
+      limparMidiasAntigas();
     });
   })
   .catch(erro => {
