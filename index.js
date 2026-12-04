@@ -461,51 +461,53 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
     },
   },
 
-  // Esse número é compartilhado entre vários domínios diferentes (não é de
-  // uma loja específica), por isso os textos abaixo são neutros: nada de
-  // links de site, nomes de domínio ou política fixa — tudo direciona pro
-  // e-mail sac@homemalfa.com.br ou pergunta qual site o cliente está usando.
   '5511921960649': {
-    nomeEmpresa: 'Homem Alfa',
+    nomeEmpresa: 'AlongaMax',
     tipoFluxo: 'texto',
     mensagens: {
-      boasVindas: `Olá! 😊 Obrigado por entrar em contato.
+      boasVindas: `Olá! Aqui é o atendimento do AlongaMax Oficial. 👋
 
-Atendimento: segunda à sexta, das 10h às 17h.`,
-      menu: 'Como podemos te ajudar hoje?',
-      vendas: 'Por favor, deixe sua mensagem abaixo que, assim que possível, um de nossos atendentes irá lhe retornar! *Tempo médio de resposta: 1-4h úteis*',
-      posVenda: 'Para que possamos lhe dar um melhor atendimento, por favor, entre em contato pelo nosso e-mail de suporte: sac@homemalfa.com.br, informando o número do seu pedido e o site onde a compra foi feita.',
-      encerramento: 'Tudo bem, atendimento encerrado por aqui. Se precisar de algo, é só chamar de novo! 😊',
-      naoEntendi: 'Não entendi, por favor, clique em um dos botões acima pra eu te ajudar melhor. 🙂',
-      jaEscolheu: 'Você já selecionou uma opção nesta conversa. 😊',
+O AlongaMax é distribuído com exclusividade no Brasil pela Sttinra Consultoria & Comércio Ltda. CNPJ 12.462.288/0001-03. Seus dados e sua privacidade ficam protegidos.`,
+      menu: 'Escolha como podemos te ajudar:',
+      vendas: `Conte brevemente sua dúvida e um atendente responde assim que possível. Tempo médio: 1 a 4 horas úteis.`,
+      posVenda: `Para pedidos já finalizados, envie um e-mail para sac@alongamax.com.br com o número do pedido, o e-mail usado na compra e a descrição do que você precisa. Assim a resposta sai mais rápido.`,
+      encerramento: `Tudo certo, atendimento encerrado. Quando precisar, é só chamar. Até a próxima.`,
+      naoEntendi: `Não entendi. Clique em uma das opções acima para eu te ajudar melhor.`,
+      jaEscolheu: `Você já selecionou uma opção nesta conversa. Se quiser voltar ao início, digite MENU.`,
     },
     menuTexto: {
       raiz: {
-        corpo: `Olá! Seja bem-vindo(a) 💜
+        corpo: `Olá! Aqui é o atendimento do AlongaMax Oficial. 👋
+Atendimento: segunda a sexta, das 10h às 17h.
 
-Escolha uma opção para prosseguir:`,
+O AlongaMax é distribuído com exclusividade no Brasil pela Sttinra Consultoria & Comércio Ltda. CNPJ 12.462.288/0001-03. Seus dados e sua privacidade ficam protegidos.
+
+Escolha como podemos te ajudar:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
         botao: 'Ver opções',
         linhas: [
-          { id: 'pedido', titulo: '🛍️ Vendas/Dúvidas' },
+          { id: 'pedido', titulo: '🛍️ Compra e dúvidas' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
-          { id: 'entrega', titulo: '🚚 Motoboy e retirada' },
+          { id: 'entrega', titulo: '🚚 Entrega e prazo' },
           { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
+          { id: 'sobre', titulo: '🏢 Sobre o AlongaMax' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
           pedido: { ir: 'pedido' },
           posvenda: {
-            texto: `Para pedidos já finalizados, por favor, envie um e-mail para sac@homemalfa.com.br com o número do seu pedido, o site onde a compra foi feita e uma descrição sobre a questão`,
+            texto: `Para pedidos já finalizados, envie um e-mail para sac@alongamax.com.br com o número do pedido, o e-mail usado na compra e a descrição do que você precisa. Assim a resposta sai mais rápido.`,
             ir: 'livre',
           },
           entrega: {
-            texto: `Dependendo da sua região, atendemos através de motoboy ou você pode retirar seu pedido presencialmente. Todos os pedidos devem ser previamente realizados e pagos através do site onde você fez a compra.
-
-Após a aprovação do pagamento, nossos atendentes irão entrar em contato para combinar o horário e a data da entrega/retirada.`,
+            texto: `O frete é grátis para todo o Brasil, em todos os kits. O pedido vai em embalagem e fatura neutras, sem identificação do conteúdo ou da loja. O pedido precisa estar feito e pago no site oficial: https://www.alongamax.com.br. Para acompanhar sua compra, use o código de rastreamento enviado para o e-mail cadastrado durante a finalização da compra.`,
             ir: 'raiz',
           },
           duvidas: { ir: 'duvidas' },
+          sobre: {
+            texto: `O AlongaMax é um aparelho de tração gradual com fixação a vácuo, de uso em casa, pensado para homens que buscam um método consistente e discreto. No Brasil, a distribuição e o atendimento são feitos com exclusividade pela Sttinra Consultoria & Comércio Ltda, CNPJ 12.462.288/0001-03. Para quem prefere o site internacional, acesse www.alongamax.com. Você também encontra o manual de instruções e o passo a passo em 'Como usar o AlongaMax' no nosso site.`,
+            ir: 'raiz',
+          },
           finalizar: { especial: 'finalizar' },
         },
       },
@@ -515,38 +517,28 @@ Após a aprovação do pagamento, nossos atendentes irão entrar em contato para
         corpoRepetido: 'Deseja falar sobre algo a mais?',
         botao: 'Ver opções',
         linhas: [
-          { id: 'catalogo', titulo: '🛒 Realizar Compra' },
-          { id: 'buscar', titulo: '🔍 Recomendações' },
-          { id: 'duvida_produto', titulo: '💬 Dúvida sobre produto' },
+          { id: 'comprar', titulo: '🛒 Quero comprar' },
+          { id: 'kit', titulo: '🔍 Qual kit é o ideal?' },
+          { id: 'duvida_produto', titulo: '💬 Dúvida do produto' },
           { id: 'outra_duvida', titulo: '💬 Outra dúvida' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
-          catalogo: {
-            texto: `Me conta qual site você gostaria de comprar (ou já estava navegando) que te ajudo com o link certo e todas as informações do catálogo!`,
+          comprar: {
+            texto: `Com o AlongaMax você escolhe o kit e recebe com discrição. Compre direto pelo site oficial: https://www.alongamax.com.br`,
             ir: 'pedido',
           },
-          buscar: {
-            texto: `Me conte em poucas palavras o que você procura 
-(tipo de produto, uso, preferência de cor/tamanho, etc).
-
-Assim um dos nossos atendentes vai te responder com sugestões ideais para você! 
-Tempo de resposta médio: 1-4 horas úteis.`,
+          kit: {
+            texto: `Conte em poucas palavras o que você busca (objetivo, rotina, se já usou algum aparelho). Um especialista do AlongaMax responde com a recomendação certa para o seu caso. Tempo médio de resposta: 1 a 4 horas úteis.`,
             ir: 'livre',
           },
           duvida_produto: {
-            texto: `Claro! Para te ajudar melhor, por favor, me envie:
-
-- Nome ou link do produto
-- Sua dúvida (Exemplo: funcionamento, tamanho, material, bateria, etc.)
-
-Um de nossos atendentes retornará sua mensagem em até 1-4 horas úteis.`,
+            texto: `Qual é a sua dúvida (funcionamento, tamanho da ventosa, modos de uso, tempo de uso, material)? Escreva aqui e respondemos em até 1 a 4 horas úteis.`,
             ir: 'livre',
           },
           outra_duvida: {
-            texto: `Me conte brevemente sua dúvida que assim um dos nossos atendentes vai te responder assim que possível!
-Tempo de resposta médio: 1-4 horas úteis.`,
+            texto: `Conte brevemente sua dúvida e um atendente responde assim que possível. Tempo médio: 1 a 4 horas úteis.`,
             ir: 'livre',
           },
           menu_inicial: { especial: 'menu_inicial' },
@@ -555,35 +547,197 @@ Tempo de resposta médio: 1-4 horas úteis.`,
       },
 
       duvidas: {
-        corpo: 'Sobre o que você gostaria de saber?',
+        corpo: 'Sobre o que você quer saber?',
         corpoRepetido: 'Ficou com alguma dúvida?',
         botao: 'Ver opções',
         linhas: [
-          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
-          { id: 'pagamento', titulo: '💳 Pagamento' },
-          { id: 'frete', titulo: '🚚 Prazo e frete' },
-          { id: 'trocas', titulo: '🔄 Trocas/devoluções' },
+          { id: 'comousar', titulo: '🧭 Como usar' },
+          { id: 'tempo', titulo: '⏱️ Tempo e resultados' },
+          { id: 'estudo', titulo: '🔬 Estudo clínico' },
+          { id: 'pedidopag', titulo: '📦 Pedido e pagamento' },
           { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
+          comousar: { ir: 'comousar' },
+          tempo: { ir: 'tempo' },
+          estudo: { ir: 'estudo' },
+          pedidopag: { ir: 'pedidopag' },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      comousar: {
+        corpo: 'Sobre o uso, o que você quer saber?',
+        corpoRepetido: 'Quer saber mais algo sobre o uso?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'formas', titulo: '🧩 Formas de uso' },
+          { id: 'fixacao', titulo: '🔗 Como se fixa' },
+          { id: 'vacuo', titulo: '🌀 Como crio o vácuo' },
+          { id: 'tracao', titulo: '🎚️ Como ajusto a tração' },
+          { id: 'modelos', titulo: '🔁 Ventosa ou cintas' },
+          { id: 'tamanho', titulo: '📏 Tamanho da ventosa' },
+          { id: 'maisuso', titulo: '➕ Mais sobre o uso' },
+          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          formas: {
+            texto: `Você pode usar o AlongaMax de 4 formas: com a ventosa e as hastes, ou com a cinta presa à coxa, à cintura ou ao pescoço. As cintas fazem parte do Kit AlongaMax Full Set e do Kit AlongaMax Belt Set. Use o AlongaMax deitado, sentado, trabalhando ou em tarefas do dia a dia, com discrição e conforto.`,
+            ir: 'comousar',
+          },
+          fixacao: {
+            texto: `A fixação do AlongaMax é feita por vácuo, com uma ventosa de silicone. Você cria o vácuo com a bomba manual, e é ele que mantém o aparelho no lugar. Diferente dos extensores comuns, que prendem com um anel na base, no AlongaMax a pressão é criada por você, aos poucos, e a válvula libera quando você quiser.`,
+            ir: 'comousar',
+          },
+          vacuo: {
+            texto: `Posicione a ventosa na glande e use a bomba manual do kit para criar o vácuo aos poucos, até sentir uma fixação firme. Para soltar, é só liberar o vácuo pela válvula. O kit inclui as ventosas P (33 mm), M (38 mm) e G (42 mm), para você escolher o tamanho ideal.`,
+            ir: 'comousar',
+          },
+          tracao: {
+            texto: `Gire as hastes reguláveis para escolher o comprimento e a intensidade da tração. Comece com uma tração leve e aumente aos poucos, conforme o seu pênis vai evoluindo.`,
+            ir: 'comousar',
+          },
+          modelos: {
+            texto: `Nas duas formas você usa a mesma ventosa de silicone, que fixa o aparelho por vácuo. A diferença está em como a tração é criada. Com as hastes, a tração vem das hastes reguláveis, que você gira para definir a intensidade. Com a cinta, a tração vem da própria cinta, que prende o aparelho ao seu corpo, na coxa, na cintura ou no pescoço, e dá mais liberdade de movimento. As cintas fazem parte do Kit AlongaMax Full Set e Kit AlongaMax Belt Set.`,
+            ir: 'comousar',
+          },
+          tamanho: {
+            texto: `Com o pênis ereto, meça com uma linha o perímetro da parte mais grossa da glande: até 11,5 cm, ventosa P (33 mm); de 11,5 a 13 cm, M (38 mm); acima de 13 cm, G (42 mm).`,
+            ir: 'comousar',
+          },
+          maisuso: { ir: 'maisuso' },
+          voltar_duvidas: { ir: 'duvidas' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      maisuso: {
+        corpo: 'Mais sobre o uso:',
+        corpoRepetido: 'Quer saber mais algo sobre o uso?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'comprimento', titulo: '📐 Comprimento máximo' },
+          { id: 'retirar', titulo: '⏸️ Retirar durante o dia' },
+          { id: 'higiene', titulo: '🧼 Higiene e guarda' },
+          { id: 'voltar_uso', titulo: '🔙 Como usar' },
+          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          comprimento: {
+            texto: `Com todas as hastes do kit, o comprimento máximo do AlongaMax é de 20,3 cm. Você monta apenas o comprimento de que precisa e aumenta aos poucos, conforme seu pênis for crescendo.`,
+            ir: 'maisuso',
+          },
+          retirar: {
+            texto: `Sim, e recomendamos retirar entre as sessões e descansar alguns minutos antes de usar de novo.`,
+            ir: 'maisuso',
+          },
+          higiene: {
+            texto: `Antes e depois de cada uso, lave o aparelho com água e sabão neutro e seque bem. Guarde o kit em um local protegido e seco.`,
+            ir: 'maisuso',
+          },
+          voltar_uso: { ir: 'comousar' },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      tempo: {
+        corpo: 'Sobre tempo e resultados:',
+        corpoRepetido: 'Quer saber mais algo?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'horas', titulo: '🕒 Horas por dia' },
+          { id: 'dormir', titulo: '😴 Usar enquanto durmo' },
+          { id: 'resultado', titulo: '📈 Quando vejo resultado' },
+          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
+          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          horas: {
+            texto: `O objetivo é treinar pelo menos 3 horas por dia, em sessões de no mínimo 30 minutos e no máximo 3 horas. Seis horas por dia são ideais para o melhor resultado. Depois de 3 horas seguidas, faça uma pausa de meia hora.`,
+            ir: 'tempo',
+          },
+          dormir: {
+            texto: `É possível, mas com preparo. Antes, familiarize-se com o aparelho e com a tração certa para o seu caso, e teste durante o dia, várias vezes e sem interrupção, o mesmo tempo que pretende usar à noite. Como não dá para fazer pausas dormindo, isso precisa ser considerado.`,
+            ir: 'tempo',
+          },
+          resultado: {
+            texto: `Resultado real não acontece em uma semana. O corpo responde ao estímulo contínuo aos poucos, e os resultados dependem da regularidade do uso ao longo de meses. Desconfie de promessas de ganho rápido: o que funciona é usar o AlongaMax de forma constante, no tempo certo e com segurança.`,
+            ir: 'tempo',
+          },
+          voltar_duvidas: { ir: 'duvidas' },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      estudo: {
+        corpo: 'Sobre o estudo clínico:',
+        corpoRepetido: 'Quer saber mais algo?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'comprovado', titulo: '🔬 É comprovado?' },
+          { id: 'ganhos', titulo: '📊 Ganhos esperados' },
+          { id: 'como_tracao', titulo: '⚙️ Como a tração atua' },
+          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
+          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
+          comprovado: {
+            texto: `O AlongaMax é testado e examinado clinicamente. O estudo e os detalhes estão na página 'Clinicamente Comprovado' do site: https://www.alongamax.com.br.`,
+            ir: 'estudo',
+          },
+          ganhos: {
+            texto: `Nos testes, o AlongaMax chegou a até 4,8 cm de comprimento e +2,5 cm de circunferência. Os resultados variam de pessoa para pessoa e dependem do uso regular, ao longo de meses, como orienta o manual. Detalhes na página 'Clinicamente Comprovado'.`,
+            ir: 'estudo',
+          },
+          como_tracao: {
+            texto: `A tração gradual estimula a expansão do tecido, com melhora da circulação e das ereções, e também ajuda em curvaturas, sem cirurgia, injeções ou medicação.`,
+            ir: 'estudo',
+          },
+          voltar_duvidas: { ir: 'duvidas' },
+          menu_inicial: { especial: 'menu_inicial' },
+          finalizar: { especial: 'finalizar' },
+        },
+      },
+
+      pedidopag: {
+        corpo: 'Sobre pedido e pagamento:',
+        corpoRepetido: 'Quer saber mais algo?',
+        botao: 'Ver opções',
+        linhas: [
+          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
+          { id: 'pagamento', titulo: '💳 Pagamento' },
+          { id: 'frete', titulo: '🚚 Frete' },
+          { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
+          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
+          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
+          { id: 'finalizar', titulo: '✅ Finalizar' },
+        ],
+        opcoes: {
           embalagem: {
-            texto: `Sua privacidade é nossa prioridade, por isso enviamos nossos pedidos em embalagem neutra, sem qualquer identificação da loja por fora, e nota fiscal sem descrição do produto. O remetente do pacote é nossa razão social, "Nitt Tecnologia e Comércio".
-Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a descrição consta como "Pedido Site"`,
-            ir: 'duvidas',
+            texto: `Sua privacidade vem em primeiro lugar. O pedido vai em embalagem neutra, sem identificação do AlongaMax por fora, e a fatura não descreve o produto. O remetente é a Sttinra Consultoria & Comércio Ltda. Ninguém além de você sabe o que está na caixa.`,
+            ir: 'pedidopag',
           },
           pagamento: {
-            texto: `Você pode pagar via PIX, com desconto, ou no cartão de crédito, boleto bancário ou transferência bancária. Tudo diretamente no site onde você fez (ou vai fazer) sua compra, com total segurança!`,
-            ir: 'duvidas',
+            texto: `15% de desconto no Pix, ou parcelamento em até 12x no cartão de crédito, direto no site oficial.`,
+            ir: 'pedidopag',
           },
           frete: {
-            texto: `O prazo de entrega varia conforme sua região e o site onde a compra foi feita, e pode ser calculado na calculadora na página do produto ou durante a finalização da compra!`,
-            ir: 'duvidas',
+            texto: `O envio é grátis para todo o Brasil, em embalagem 100% discreta.`,
+            ir: 'pedidopag',
           },
           trocas: {
-            texto: `Para saber mais sobre nossa política de trocas e devoluções, nos envie um e-mail para sac@homemalfa.com.br informando o número do pedido e o site da compra.`,
-            ir: 'duvidas',
+            texto: `Envie um e-mail para sac@alongamax.com.br com o número do pedido e o e-mail da compra. A política completa está em 'Trocas e Devoluções' no site.`,
+            ir: 'pedidopag',
           },
+          voltar_duvidas: { ir: 'duvidas' },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
