@@ -489,8 +489,6 @@ Escolha como podemos te ajudar:`,
           { id: 'pedido', titulo: '🛍️ Compra e dúvidas' },
           { id: 'posvenda', titulo: '📦 Pós-venda' },
           { id: 'entrega', titulo: '🚚 Entrega e prazo' },
-          { id: 'duvidas', titulo: '❓ Dúvidas frequentes' },
-          { id: 'sobre', titulo: '🏢 Sobre o AlongaMax' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
         opcoes: {
@@ -501,11 +499,6 @@ Escolha como podemos te ajudar:`,
           },
           entrega: {
             texto: `O frete é grátis para todo o Brasil, em todos os kits. O pedido vai em embalagem e fatura neutras, sem identificação do conteúdo ou da loja. O pedido precisa estar feito e pago no site oficial: https://www.alongamax.com.br. Para acompanhar sua compra, use o código de rastreamento enviado para o e-mail cadastrado durante a finalização da compra.`,
-            ir: 'raiz',
-          },
-          duvidas: { ir: 'duvidas' },
-          sobre: {
-            texto: `O AlongaMax é um aparelho de tração gradual com fixação a vácuo, de uso em casa, pensado para homens que buscam um método consistente e discreto. No Brasil, a distribuição e o atendimento são feitos com exclusividade pela Sttinra Consultoria & Comércio Ltda, CNPJ 12.462.288/0001-03. Para quem prefere o site internacional, acesse www.alongamax.com. Você também encontra o manual de instruções e o passo a passo em 'Como usar o AlongaMax' no nosso site.`,
             ir: 'raiz',
           },
           finalizar: { especial: 'finalizar' },
@@ -545,168 +538,7 @@ Escolha como podemos te ajudar:`,
           finalizar: { especial: 'finalizar' },
         },
       },
-
-      duvidas: {
-        corpo: 'Sobre o que você quer saber?',
-        corpoRepetido: 'Ficou com alguma dúvida?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'comousar', titulo: '🧭 Como usar' },
-          { id: 'tempo', titulo: '⏱️ Tempo e resultados' },
-          { id: 'estudo', titulo: '🔬 Estudo clínico' },
-          { id: 'pedidopag', titulo: '📦 Pedido e pagamento' },
-          { id: 'menu_inicial', titulo: '🔙 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          comousar: { ir: 'comousar' },
-          tempo: { ir: 'tempo' },
-          estudo: { ir: 'estudo' },
-          pedidopag: { ir: 'pedidopag' },
-          menu_inicial: { especial: 'menu_inicial' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-
-      comousar: {
-        corpo: 'Sobre o uso, o que você quer saber?',
-        corpoRepetido: 'Quer saber mais algo sobre o uso?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'formas', titulo: '🧩 Formas de uso' },
-          { id: 'fixacao', titulo: '🔗 Como se fixa' },
-          { id: 'vacuo', titulo: '🌀 Como crio o vácuo' },
-          { id: 'tracao', titulo: '🎚️ Como ajusto a tração' },
-          { id: 'modelos', titulo: '🔁 Ventosa ou cintas' },
-          { id: 'tamanho', titulo: '📏 Tamanho da ventosa' },
-          { id: 'maisuso', titulo: '➕ Mais sobre o uso' },
-          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          formas: {
-            texto: `Você pode usar o AlongaMax de 4 formas: com a ventosa e as hastes, ou com a cinta presa à coxa, à cintura ou ao pescoço. As cintas fazem parte do Kit AlongaMax Full Set e do Kit AlongaMax Belt Set. Use o AlongaMax deitado, sentado, trabalhando ou em tarefas do dia a dia, com discrição e conforto.`,
-            ir: 'comousar',
-          },
-          fixacao: {
-            texto: `A fixação do AlongaMax é feita por vácuo, com uma ventosa de silicone. Você cria o vácuo com a bomba manual, e é ele que mantém o aparelho no lugar. Diferente dos extensores comuns, que prendem com um anel na base, no AlongaMax a pressão é criada por você, aos poucos, e a válvula libera quando você quiser.`,
-            ir: 'comousar',
-          },
-          vacuo: {
-            texto: `Posicione a ventosa na glande e use a bomba manual do kit para criar o vácuo aos poucos, até sentir uma fixação firme. Para soltar, é só liberar o vácuo pela válvula. O kit inclui as ventosas P (33 mm), M (38 mm) e G (42 mm), para você escolher o tamanho ideal.`,
-            ir: 'comousar',
-          },
-          tracao: {
-            texto: `Gire as hastes reguláveis para escolher o comprimento e a intensidade da tração. Comece com uma tração leve e aumente aos poucos, conforme o seu pênis vai evoluindo.`,
-            ir: 'comousar',
-          },
-          modelos: {
-            texto: `Nas duas formas você usa a mesma ventosa de silicone, que fixa o aparelho por vácuo. A diferença está em como a tração é criada. Com as hastes, a tração vem das hastes reguláveis, que você gira para definir a intensidade. Com a cinta, a tração vem da própria cinta, que prende o aparelho ao seu corpo, na coxa, na cintura ou no pescoço, e dá mais liberdade de movimento. As cintas fazem parte do Kit AlongaMax Full Set e Kit AlongaMax Belt Set.`,
-            ir: 'comousar',
-          },
-          tamanho: {
-            texto: `Com o pênis ereto, meça com uma linha o perímetro da parte mais grossa da glande: até 11,5 cm, ventosa P (33 mm); de 11,5 a 13 cm, M (38 mm); acima de 13 cm, G (42 mm).`,
-            ir: 'comousar',
-          },
-          maisuso: { ir: 'maisuso' },
-          voltar_duvidas: { ir: 'duvidas' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-
-      maisuso: {
-        corpo: 'Mais sobre o uso:',
-        corpoRepetido: 'Quer saber mais algo sobre o uso?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'comprimento', titulo: '📐 Comprimento máximo' },
-          { id: 'retirar', titulo: '⏸️ Retirar durante o dia' },
-          { id: 'higiene', titulo: '🧼 Higiene e guarda' },
-          { id: 'voltar_uso', titulo: '🔙 Como usar' },
-          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          comprimento: {
-            texto: `Com todas as hastes do kit, o comprimento máximo do AlongaMax é de 20,3 cm. Você monta apenas o comprimento de que precisa e aumenta aos poucos, conforme seu pênis for crescendo.`,
-            ir: 'maisuso',
-          },
-          retirar: {
-            texto: `Sim, e recomendamos retirar entre as sessões e descansar alguns minutos antes de usar de novo.`,
-            ir: 'maisuso',
-          },
-          higiene: {
-            texto: `Antes e depois de cada uso, lave o aparelho com água e sabão neutro e seque bem. Guarde o kit em um local protegido e seco.`,
-            ir: 'maisuso',
-          },
-          voltar_uso: { ir: 'comousar' },
-          menu_inicial: { especial: 'menu_inicial' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-
-      tempo: {
-        corpo: 'Sobre tempo e resultados:',
-        corpoRepetido: 'Quer saber mais algo?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'horas', titulo: '🕒 Horas por dia' },
-          { id: 'dormir', titulo: '😴 Usar enquanto durmo' },
-          { id: 'resultado', titulo: '📈 Quando vejo resultado' },
-          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
-          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          horas: {
-            texto: `O objetivo é treinar pelo menos 3 horas por dia, em sessões de no mínimo 30 minutos e no máximo 3 horas. Seis horas por dia são ideais para o melhor resultado. Depois de 3 horas seguidas, faça uma pausa de meia hora.`,
-            ir: 'tempo',
-          },
-          dormir: {
-            texto: `É possível, mas com preparo. Antes, familiarize-se com o aparelho e com a tração certa para o seu caso, e teste durante o dia, várias vezes e sem interrupção, o mesmo tempo que pretende usar à noite. Como não dá para fazer pausas dormindo, isso precisa ser considerado.`,
-            ir: 'tempo',
-          },
-          resultado: {
-            texto: `Resultado real não acontece em uma semana. O corpo responde ao estímulo contínuo aos poucos, e os resultados dependem da regularidade do uso ao longo de meses. Desconfie de promessas de ganho rápido: o que funciona é usar o AlongaMax de forma constante, no tempo certo e com segurança.`,
-            ir: 'tempo',
-          },
-          voltar_duvidas: { ir: 'duvidas' },
-          menu_inicial: { especial: 'menu_inicial' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-
-      estudo: {
-        corpo: 'Sobre o estudo clínico:',
-        corpoRepetido: 'Quer saber mais algo?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'comprovado', titulo: '🔬 É comprovado?' },
-          { id: 'ganhos', titulo: '📊 Ganhos esperados' },
-          { id: 'como_tracao', titulo: '⚙️ Como a tração atua' },
-          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
-          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          comprovado: {
-            texto: `O AlongaMax é testado e examinado clinicamente. O estudo e os detalhes estão na página 'Clinicamente Comprovado' do site: https://www.alongamax.com.br.`,
-            ir: 'estudo',
-          },
-          ganhos: {
-            texto: `Nos testes, o AlongaMax chegou a até 4,8 cm de comprimento e +2,5 cm de circunferência. Os resultados variam de pessoa para pessoa e dependem do uso regular, ao longo de meses, como orienta o manual. Detalhes na página 'Clinicamente Comprovado'.`,
-            ir: 'estudo',
-          },
-          como_tracao: {
-            texto: `A tração gradual estimula a expansão do tecido, com melhora da circulação e das ereções, e também ajuda em curvaturas, sem cirurgia, injeções ou medicação.`,
-            ir: 'estudo',
-          },
-          voltar_duvidas: { ir: 'duvidas' },
-          menu_inicial: { especial: 'menu_inicial' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-
+      
       pedidopag: {
         corpo: 'Sobre pedido e pagamento:',
         corpoRepetido: 'Quer saber mais algo?',
@@ -716,7 +548,6 @@ Escolha como podemos te ajudar:`,
           { id: 'pagamento', titulo: '💳 Pagamento' },
           { id: 'frete', titulo: '🚚 Frete' },
           { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
-          { id: 'voltar_duvidas', titulo: '🔙 Dúvidas frequentes' },
           { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
           { id: 'finalizar', titulo: '✅ Finalizar' },
         ],
@@ -737,7 +568,6 @@ Escolha como podemos te ajudar:`,
             texto: `Envie um e-mail para sac@alongamax.com.br com o número do pedido e o e-mail da compra. A política completa está em 'Trocas e Devoluções' no site.`,
             ir: 'pedidopag',
           },
-          voltar_duvidas: { ir: 'duvidas' },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
         },
