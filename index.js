@@ -467,7 +467,7 @@ Ninguém além de você sabe o que está na caixa! Na fatura do pagamento, a des
     mensagens: {
       boasVindas: `Olá! Aqui é o atendimento do AlongaMax Oficial. 👋
 
-O AlongaMax é distribuído com exclusividade no Brasil pela Sttinra Consultoria & Comércio Ltda. CNPJ 12.462.288/0001-03. Seus dados e sua privacidade ficam protegidos.`,
+Atendimento: segunda à sexta, das 10h às 17h.`,
       menu: 'Escolha como podemos te ajudar:',
       vendas: `Conte brevemente sua dúvida e um atendente responde assim que possível. Tempo médio: 1 a 4 horas úteis.`,
       posVenda: `Para pedidos já finalizados, envie um e-mail para sac@alongamax.com.br com o número do pedido, o e-mail usado na compra e a descrição do que você precisa. Assim a resposta sai mais rápido.`,
@@ -479,8 +479,6 @@ O AlongaMax é distribuído com exclusividade no Brasil pela Sttinra Consultoria
       raiz: {
         corpo: `Olá! Aqui é o atendimento do AlongaMax Oficial. 👋
 Atendimento: segunda a sexta, das 10h às 17h.
-
-O AlongaMax é distribuído com exclusividade no Brasil pela Sttinra Consultoria & Comércio Ltda. CNPJ 12.462.288/0001-03. Seus dados e sua privacidade ficam protegidos.
 
 Escolha como podemos te ajudar:`,
         corpoRepetido: 'Posso te ajudar com mais alguma coisa? Escolha uma opção:',
@@ -533,40 +531,6 @@ Escolha como podemos te ajudar:`,
           outra_duvida: {
             texto: `Conte brevemente sua dúvida e um atendente responde assim que possível. Tempo médio: 1 a 4 horas úteis.`,
             ir: 'livre',
-          },
-          menu_inicial: { especial: 'menu_inicial' },
-          finalizar: { especial: 'finalizar' },
-        },
-      },
-      
-      pedidopag: {
-        corpo: 'Sobre pedido e pagamento:',
-        corpoRepetido: 'Quer saber mais algo?',
-        botao: 'Ver opções',
-        linhas: [
-          { id: 'embalagem', titulo: '📦 Embalagem discreta' },
-          { id: 'pagamento', titulo: '💳 Pagamento' },
-          { id: 'frete', titulo: '🚚 Frete' },
-          { id: 'trocas', titulo: '🔄 Trocas e devoluções' },
-          { id: 'menu_inicial', titulo: '🏠 Menu inicial' },
-          { id: 'finalizar', titulo: '✅ Finalizar' },
-        ],
-        opcoes: {
-          embalagem: {
-            texto: `Sua privacidade vem em primeiro lugar. O pedido vai em embalagem neutra, sem identificação do AlongaMax por fora, e a fatura não descreve o produto. O remetente é a Sttinra Consultoria & Comércio Ltda. Ninguém além de você sabe o que está na caixa.`,
-            ir: 'pedidopag',
-          },
-          pagamento: {
-            texto: `15% de desconto no Pix, ou parcelamento em até 12x no cartão de crédito, direto no site oficial.`,
-            ir: 'pedidopag',
-          },
-          frete: {
-            texto: `O envio é grátis para todo o Brasil, em embalagem 100% discreta.`,
-            ir: 'pedidopag',
-          },
-          trocas: {
-            texto: `Envie um e-mail para sac@alongamax.com.br com o número do pedido e o e-mail da compra. A política completa está em 'Trocas e Devoluções' no site.`,
-            ir: 'pedidopag',
           },
           menu_inicial: { especial: 'menu_inicial' },
           finalizar: { especial: 'finalizar' },
